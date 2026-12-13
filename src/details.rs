@@ -27,6 +27,8 @@ pub fn needs_performance() -> bool {
         .any(|&m| id == (m as u8 | EXTENDED))
 }
 
+pub mod gateway;
+mod network;
 mod system;
 use crate::{
     hardware::{self, Rows},
@@ -34,6 +36,7 @@ use crate::{
 };
 #[derive(Default, Clone)]
 pub struct Details {
+    pub network: Option<network::Network>,
     pub metric: Option<Metric>,
     pub rows: Rows,
     pub extra: Rows,
@@ -104,7 +107,12 @@ impl Reader {
                 memory
             }
             Some(Metric::Battery) => cached(&mut self.battery, 3, hardware::battery),
-            Some(Metric::Network) => system::network(),
+            Some(Metric::Network) => {
+                let mut n = network::read();
+                info.rows = std::mem::take(&mut n.processes);
+                info.network = Some(n);
+                system::network()
+            }
             Some(Metric::Disk) => cached(&mut self.health, 30, hardware::disks),
             _ => vec![],
         };

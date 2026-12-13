@@ -1,11 +1,7 @@
 /target/
-/bin/
-/obj/
 /发布/
 /预览/
 /版本存档/
-/native/*.exe
-/native/*.obj
 *.log
 .vs/
 *.user

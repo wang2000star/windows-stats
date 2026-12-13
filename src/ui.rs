@@ -18,11 +18,7 @@ use windows_sys::{
     Win32::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
-        System::{
-            LibraryLoader::GetModuleHandleW,
-            Registry::*,
-            Threading::{CreateMutexW, OpenMutexW},
-        },
+        System::{LibraryLoader::GetModuleHandleW, Registry::*, Threading::CreateMutexW},
         UI::{Controls::MARGINS, HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
     core::w,
@@ -41,6 +37,7 @@ fn card_height(m: Metric) -> i32 {
 const SWITCH_TIMER: usize = 12;
 
 struct State {
+    gateway: details::gateway::Probe,
     temperature_chart: bool,
     scroll: i32,
     panel_height: i32,
@@ -59,6 +56,11 @@ struct State {
 impl State {
     fn view(&self, detail: bool) -> View<'_> {
         View {
+            gateway: if detail && self.selected == Some(Metric::Network) {
+                self.gateway.snapshot()
+            } else {
+                Default::default()
+            },
             temperature_chart: self.temperature_chart,
             thermal: crate::thermal::status(),
             scroll: self.scroll,
@@ -137,18 +139,6 @@ fn theme() -> bool {
     }
     light == 0
 }
-fn legacy_running() -> bool {
-    // Open the original WPF single-instance mutex without taking ownership.
-    const SYNC_ACCESS: u32 = 0x0010_0000;
-    unsafe {
-        let handle = OpenMutexW(SYNC_ACCESS, 0, w!("Local\\PulseDesktopMonitor_01"));
-        if handle.is_null() {
-            return GetLastError() == ERROR_ACCESS_DENIED;
-        }
-        CloseHandle(handle);
-        true
-    }
-}
 fn layout(settings: &Settings, dpi: i32) -> Layout {
     let logical = |p: i32| (p * 96 + dpi / 2) / dpi;
     unsafe {
@@ -160,7 +150,7 @@ fn layout(settings: &Settings, dpi: i32) -> Layout {
             && GetWindowRect(tray, &mut t) != 0
             && GetWindowRect(band, &mut b) != 0;
         let screen = logical(GetSystemMetrics(SM_CXSCREEN));
-        let space = if valid && !legacy_running() {
+        let space = if valid {
             (logical(b.left) - 48).min(screen / 2)
         } else {
             0
@@ -295,6 +285,9 @@ impl Windows {
         details::select(None, false);
         paint::release_detail_fonts();
         state(|s| {
+            if s.selected == Some(Metric::Network) {
+                s.gateway = Default::default();
+            }
             s.pinned = false;
             s.details = Details::default();
             s.selected = None;
@@ -386,6 +379,9 @@ impl Windows {
             let m = *s.settings.order.get(k)?;
             if toggle && s.selected == Some(m) {
                 return None;
+            }
+            if s.selected == Some(Metric::Network) && m != Metric::Network {
+                s.gateway = Default::default();
             }
             s.selected = Some(m);
             let full_height = paint::classic_height(s.settings.style, m);
@@ -666,6 +662,15 @@ impl Windows {
                 } else if y < 45 && x >= 297 {
                     self.close_card();
                 } else if state(|s| {
+                    s.selected == Some(Metric::Network)
+                        && s.settings.style == Style::Classic
+                        && s.inspection.x.is_none()
+                        && y >= paint::HEADER
+                        && paint::gateway_hit(x, y + s.scroll)
+                }) {
+                    state(|s| s.gateway.toggle());
+                    invalidate(self.card);
+                } else if state(|s| {
                     s.selected == Some(Metric::Cpu)
                         && s.settings.style == Style::Classic
                         && s.inspection.x.is_none()
@@ -893,6 +898,7 @@ pub fn run() {
             settings.dock = Dock::Top;
         }
         let init = State {
+            gateway: Default::default(),
             temperature_chart: false,
             scroll: 0,
             panel_height: 0,

@@ -9,6 +9,11 @@ const RED: u32 = 0xff505b;
 const GREEN: u32 = 0x37ce68;
 const ORANGE: u32 = 0xff993e;
 const TEMP_BOX: [i32; 4] = [167, 50, 151, 36];
+const GATEWAY_BUTTON: [i32; 4] = [232, 480, 86, 24];
+pub fn gateway_hit(x: i32, y: i32) -> bool {
+    let [l, t, w, h] = GATEWAY_BUTTON;
+    (l..l + w).contains(&x) && (t..t + h).contains(&y)
+}
 pub fn temperature_hit(x: i32, y: i32) -> bool {
     let [a, b, w, h] = TEMP_BOX;
     (a..a + w).contains(&x) && (b..b + h).contains(&y)
@@ -33,7 +38,7 @@ pub fn classic_height(style: Style, m: Metric) -> Option<i32> {
         Cpu => Some(674),
         Memory => Some(692),
         Disk => Some(800),
-        Network => Some(616),
+        Network => Some(842),
         Battery => Some(646),
         _ => None,
     }
@@ -346,12 +351,34 @@ impl Canvas {
                     self.text([55, y, 130, 26], &value(m, n, false), 2, color, DT_LEFT);
                     self.text([55, y + 24, 104, 16], label, 1, self.dim, DT_LEFT);
                 }
-                self.stat(190, 54, "活动网络接口", link(s));
+                let net = v.details.network.as_ref().filter(|_| v.scrub.is_none());
+                self.stat(
+                    190,
+                    54,
+                    if v.scrub.is_none() {
+                        "互联网 · Windows"
+                    } else {
+                        "活动网络接口"
+                    },
+                    if v.scrub.is_none() {
+                        net.map_or("读取中…", |n| n.status)
+                    } else {
+                        link(s)
+                    },
+                );
                 self.stat(
                     190,
                     91,
-                    "活动网卡数",
-                    &or_dash(s.network_ok.then_some(s.link_count), |n| n.to_string()),
+                    if v.scrub.is_none() {
+                        "已建立 TCP 连接"
+                    } else {
+                        "活动网卡数"
+                    },
+                    &if v.scrub.is_none() {
+                        net.map_or_else(|| "—".to_owned(), |n| n.connections.clone())
+                    } else {
+                        or_dash(s.network_ok.then_some(s.link_count), |n| n.to_string())
+                    },
                 );
                 self.stat(
                     190,
@@ -563,6 +590,57 @@ impl Canvas {
             self.text([split, top, 317 - split, 22], val, 1, color, DT_RIGHT);
         }
     }
+    fn gateway_quality(&self, v: &View) {
+        if v.scrub.is_some() {
+            self.text(
+                [18, 490, 300, 28],
+                "移出图表可测试本地网关",
+                1,
+                self.dim,
+                DT_CENTER,
+            );
+            return;
+        }
+        let g = v.gateway;
+        let accent = if g.running {
+            self.accent(Temperature)
+        } else {
+            self.accent(Cpu)
+        };
+        self.pill(GATEWAY_BUTTON, 7, self.soft(accent));
+        self.text(GATEWAY_BUTTON, &g.action(), 0, accent, DT_CENTER);
+        self.text([19, 480, 210, 24], "局域网质量", 1, self.ink, DT_LEFT);
+        if let Some(error) = g.error {
+            self.text([19, 509, 298, 24], error, 0, self.dim, DT_LEFT);
+        } else if g.sent == 0 {
+            self.text(
+                [19, 509, 298, 24],
+                if g.running {
+                    "正在检测本地网关…"
+                } else {
+                    "仅测试本地网关 · 每秒 1 次，共 10 次"
+                },
+                0,
+                self.dim,
+                DT_LEFT,
+            );
+        } else {
+            let ms = |value| or_dash(value, |v: f64| format!("{v:.1} ms"));
+            let mean = if g.average() == Some(0.) {
+                "<1 ms".into()
+            } else {
+                ms(g.average())
+            };
+            for (x, label, reading) in [
+                (18, "平均延迟", mean),
+                (118, "抖动", ms(g.jitter())),
+                (218, "未响应", format!("{} / {}", g.missing(), g.sent)),
+            ] {
+                self.text([x, 507, 100, 16], label, 0, self.dim, DT_CENTER);
+                self.text([x, 523, 100, 21], &reading, 1, self.ink, DT_CENTER);
+            }
+        }
+    }
     pub(super) fn classic_panel(&self, v: &View, m: Metric) {
         let cursor = v.scrub.and_then(|p| v.history.index_at(p, 300));
         let s = cursor.map_or_else(|| v.history.latest(), |i| v.history.0[i]);
@@ -736,8 +814,20 @@ impl Canvas {
                         "已连接"
                     },
                 );
-                self.section(486, "接口信息");
-                self.readings(v, 511, &v.details.extra, "没有可用的物理网卡");
+                self.gateway_quality(v);
+                let label = if v.details.network.as_ref().is_some_and(|n| n.partial) {
+                    "进程 TCP 连接 · 部分可用"
+                } else {
+                    "进程 TCP 连接 · 不含回环"
+                };
+                if v.scrub.is_none() && v.details.network.is_some() && v.details.rows.is_empty() {
+                    self.section(550, label);
+                    self.text([18, 590, 300, 24], "暂无可用连接", 1, self.dim, DT_CENTER);
+                } else {
+                    self.live_rows(v, m, 550, label);
+                }
+                self.section(708, "接口信息");
+                self.readings(v, 733, &v.details.extra, "没有可用的物理网卡");
             }
             Battery => {
                 let p = s.battery;
