@@ -1,0 +1,68 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate version and select toolchains
+        shell: pwsh
+        run: |
+          $version = (Select-String Cargo.toml -Pattern '^version = "([0-9.]+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw 'Tag must match Cargo.toml'
+          }
+          '{"sdk":{"version":"9.0.311","rollForward":"disable"}}' | Set-Content global.json
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          if ($LASTEXITCODE) { throw 'Rust toolchain installation failed' }
+          rustup override set 1.100.1
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Lint, test and build
+        shell: pwsh
+        run: ./scripts/build.ps1 -WithThermal -Destination target/dist
+      - name: Verify package and run sampler
+        shell: pwsh
+        run: |
+          ./scripts/package.ps1 -Destination target/dist -Output target/out
+          $app = Start-Process -FilePath 'target/dist/Pulse-Rust.exe' -ArgumentList '--probe' -PassThru -WindowStyle Hidden
+          if (!$app.WaitForExit(30000) -or $app.ExitCode -ne 0) { throw 'Sampler check failed' }
+          Copy-Item docs/Release.md target/out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: target/out/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish verified binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c *.zip.sha256
+          gh release create "$GITHUB_REF_NAME" *.zip *.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Pulse Rust $GITHUB_REF_NAME · Windows x64" --notes-file Release.md

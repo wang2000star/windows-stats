@@ -374,6 +374,8 @@ pub struct Sample {
     pub core_count: usize,
     pub core_mhz: [u32; 32],
     pub cpu: Option<f64>,
+    pub cpu_means: [Option<f64>; 3],
+    pub cpu_span_sec: u16,
     pub ram: Option<f64>,
     pub gpu: Option<f64>,
     pub temp: Option<f64>,
@@ -402,6 +404,22 @@ pub struct Power {
     pub capacity: Option<[u32; 2]>,
     pub watts: Option<f64>,
 }
+impl Power {
+    /// Linear estimate at the current net charge rate. The firmware may taper it.
+    pub fn minutes_to_full(self) -> Option<u32> {
+        if self.ac != Some(true) || self.charging != Some(true) || self.percent == Some(100.) {
+            return None;
+        }
+        let [now, full] = self.capacity?;
+        let watts = self.watts?;
+        if now >= full || !watts.is_finite() || watts <= 0. {
+            return None;
+        }
+        let minutes = (f64::from(full - now) * 0.06 / watts).ceil();
+        (minutes <= 1440.).then_some(minutes as u32)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Performance {
     pub clock: [u16; 3],
@@ -784,6 +802,27 @@ mod tests {
         fs::write(&path, b"bad").unwrap();
         assert_eq!(Settings::load(&path), Settings::default());
         fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn time_to_full_requires_positive_charging_power() {
+        let mut p = Power {
+            ac: Some(true),
+            charging: Some(true),
+            capacity: Some([30000, 60000]),
+            watts: Some(20.),
+            ..Default::default()
+        };
+        assert_eq!(p.minutes_to_full(), Some(90));
+        p.charging = Some(false);
+        assert_eq!(p.minutes_to_full(), None);
+        p.charging = Some(true);
+        for w in [0., -3., 0.01, f64::NAN] {
+            p.watts = Some(w);
+            assert_eq!(p.minutes_to_full(), None);
+        }
+        p.watts = Some(20.);
+        p.capacity = Some([60000, 60000]);
+        assert_eq!(p.minutes_to_full(), None);
     }
     #[test]
     fn history_bound() {

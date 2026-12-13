@@ -1,4 +1,5 @@
 //! Windows counters live entirely on the sampler thread. No UI handles cross threads.
+mod averages;
 use crate::model::{Drive, Metric, Performance, Power as BatteryReading, Sample, Settings, Style};
 use std::{
     collections::HashMap,
@@ -15,10 +16,10 @@ use windows_sys::{
 };
 use windows_sys::{
     Win32::{
-        Foundation::{CloseHandle, FILETIME},
+        Foundation::FILETIME,
         NetworkManagement::{IpHelper::*, Ndis::IfOperStatusUp},
         Storage::FileSystem::GetDiskFreeSpaceExW,
-        System::{Memory::*, Performance::*, SystemInformation::*, Threading::GetSystemTimes},
+        System::{Performance::*, SystemInformation::*, Threading::GetSystemTimes},
         System::{
             Power::{
                 CallNtPowerInformation, GetSystemPowerStatus, PROCESSOR_POWER_INFORMATION,
@@ -38,12 +39,16 @@ const BATTERY: u8 = 4;
 const STATS: u8 = 8;
 const CLOCK: u8 = 16;
 const VOLUME: u8 = 32;
-static ENABLED: AtomicU8 = AtomicU8::new(GPU | DISK | BATTERY | STATS | CLOCK | VOLUME);
+const CORES: u8 = 64;
+static ENABLED: AtomicU8 = AtomicU8::new(GPU | DISK | BATTERY | STATS | CLOCK | VOLUME | CORES);
 pub fn configure(s: &Settings) {
     let order = &s.order;
     let mut flags = (u8::from(order.contains(&Metric::Gpu)) * GPU)
         | (u8::from(order.contains(&Metric::Disk)) * DISK)
         | (u8::from(order.contains(&Metric::Battery)) * BATTERY);
+    if order.contains(&Metric::Cpu) {
+        flags |= CORES;
+    }
     if s.style == Style::Classic {
         if order.contains(&Metric::Cpu) {
             flags |= STATS | CLOCK;
@@ -60,6 +65,7 @@ pub fn configure(s: &Settings) {
 
 #[derive(Default)]
 pub struct Sensors {
+    averages: Option<averages::Averages>,
     system: Option<(Instant, Option<Performance>)>,
     core_ticks: Vec<(u64, u64)>,
     cpu: Option<(u64, u64, u64)>,
@@ -193,14 +199,15 @@ impl Sensors {
         }
     }
     pub fn sample(&mut self) -> Sample {
+        let now_ms = unsafe { GetTickCount64() };
         let mut now = windows_sys::Win32::Foundation::SYSTEMTIME::default();
         unsafe {
             GetLocalTime(&mut now);
         }
         let mut s = Sample {
             clock: [now.wHour, now.wMinute, now.wSecond],
-            uptime: unsafe { GetTickCount64() } / 1000,
-            temp: temperature(),
+            uptime: now_ms / 1000,
+            temp: decode_temp(crate::thermal::word(), unsafe { GetTickCount64() }),
             ..Default::default()
         };
         let mut mem = MEMORYSTATUSEX {
@@ -213,9 +220,13 @@ impl Sensors {
             s.ram = Some(100. * (1. - s.memory_gib[0] / s.memory_gib[1]));
         }
         self.processor(&mut s);
-        self.cores(&mut s);
-        self.network(&mut s);
         let enabled = ENABLED.load(Ordering::Relaxed);
+        if enabled & CORES != 0 {
+            self.cores(&mut s);
+        } else {
+            self.core_ticks.clear();
+        }
+        self.network(&mut s);
         if enabled & VOLUME != 0 {
             if self
                 .volume
@@ -237,6 +248,10 @@ impl Sensors {
         }
         if enabled & CLOCK != 0 {
             s.mhz = frequency(&mut s.core_mhz);
+            (s.cpu_means, s.cpu_span_sec) =
+                self.averages.get_or_insert_default().record(now_ms, s.cpu);
+        } else {
+            self.averages = None;
         }
         self.counters.configure(enabled & (GPU | DISK));
         self.counters.collect(&mut s);
@@ -534,35 +549,11 @@ impl Counters {
     }
 }
 
-// Both transports publish the same timestamped reading. Reject stale samples.
+// Reject stale service readings, including data from before suspend.
 pub(crate) fn decode_temp(raw: u64, now: u64) -> Option<f64> {
     let age = now.checked_sub(raw >> 16)?;
     let tenths = raw & 0xffff;
     (age < 3500 && (1..1300).contains(&tenths)).then_some(tenths as f64 / 10.)
-}
-fn temperature() -> Option<f64> {
-    let reading = decode_temp(crate::thermal::word(), unsafe { GetTickCount64() });
-    reading.or_else(|| unsafe { read_mapping(w!("Local\\PulseRust.Cpu.v1")) })
-}
-
-// SAFETY: name must point to a live, NUL-terminated UTF-16 string.
-unsafe fn read_mapping(name: *const u16) -> Option<f64> {
-    // SAFETY: read a single aligned word and release both OS resources on every path.
-    unsafe {
-        let handle = OpenFileMappingW(FILE_MAP_READ, 0, name);
-        if handle.is_null() {
-            return None;
-        }
-        let view = MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 8);
-        CloseHandle(handle);
-        if view.Value.is_null() {
-            return None;
-        }
-        // The mapping is read-only. x64 supports aligned 64-bit loads.
-        let word = view.Value.cast::<u64>().read_volatile();
-        UnmapViewOfFile(view);
-        decode_temp(word, GetTickCount64())
-    }
 }
 #[cfg(test)]
 mod tests {
@@ -650,33 +641,6 @@ mod tests {
         assert!(c.read.is_null() && c.write.is_null());
         c.configure(0);
         assert!(c.query.is_null() && c.gpu.is_null());
-    }
-    #[test]
-    fn mapping_round_trip() {
-        // Private test name keeps the simulated reading out of the desktop app.
-        let name: Vec<_> = format!("Local\\PulseRust.Test.{}\0", std::process::id())
-            .encode_utf16()
-            .collect();
-        unsafe {
-            let handle = CreateFileMappingW(
-                windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE,
-                null(),
-                PAGE_READWRITE,
-                0,
-                8,
-                name.as_ptr(),
-            );
-            assert!(!handle.is_null());
-            let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, 8);
-            assert!(!view.Value.is_null());
-            view.Value
-                .cast::<u64>()
-                .write_volatile((GetTickCount64() << 16) | 514);
-            assert_eq!(read_mapping(name.as_ptr()), Some(51.4));
-            UnmapViewOfFile(view);
-            CloseHandle(handle);
-            assert_eq!(read_mapping(name.as_ptr()), None);
-        }
     }
     #[test]
     fn counter_deltas() {

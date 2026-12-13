@@ -1,4 +1,4 @@
-param([switch] $WithThermal)
+param([switch] $WithThermal, [string] $Destination = '发布\Pulse-Rust')
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
@@ -13,7 +13,7 @@ try {
     Invoke-PulseCargo clippy --all-targets --locked '--' -D warnings
     Invoke-PulseCargo test --locked
     Invoke-PulseCargo build --release --locked
-    $dest = Join-Path (Get-Location) '发布\Pulse-Rust'
+    $dest = [IO.Path]::GetFullPath($Destination, (Get-Location).Path)
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     if ($WithThermal) {
         & .\scripts\build-thermal.ps1 -Destination $dest

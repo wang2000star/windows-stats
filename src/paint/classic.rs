@@ -35,7 +35,7 @@ pub fn classic_height(style: Style, m: Metric) -> Option<i32> {
         return None;
     }
     match m {
-        Cpu => Some(674),
+        Cpu => Some(746),
         Memory => Some(692),
         Disk => Some(800),
         Network => Some(842),
@@ -80,6 +80,24 @@ fn power_state(p: Power) -> &'static str {
         (_, Some(false), _) => "使用电池",
         _ => "暂无电池数据",
     }
+}
+fn duration_label(p: Power) -> String {
+    let time = if p.ac == Some(true) {
+        if p.percent == Some(100.) {
+            return "已充满".into();
+        }
+        if p.charging == Some(false) {
+            return "未充电".into();
+        }
+        p.minutes_to_full()
+    } else {
+        p.remaining_min
+    };
+    or_dash(time, |t| match t {
+        0 => "不足 1 分钟".into(),
+        1..60 => format!("{t} 分钟"),
+        _ => format!("{} 小时 {} 分", t / 60, t % 60),
+    })
 }
 fn link(s: &Sample) -> &'static str {
     match (s.network_ok, s.wifi, s.wired) {
@@ -704,12 +722,29 @@ impl Canvas {
                     }),
                 );
                 self.readings(v, 452, &v.details.extra, "暂无核心分组数据");
-                self.live_rows(
-                    v,
-                    m,
-                    509 + 23 * v.details.extra.len().saturating_sub(2) as i32,
-                    "高占用进程 · CPU",
-                );
+                let top = 509 + 23 * v.details.extra.len().saturating_sub(2) as i32;
+                self.section(top, "平均占用");
+                for (i, minutes) in [1, 5, 15].iter().enumerate() {
+                    let x = 18 + i as i32 * 100;
+                    let label = if i == 0 && s.cpu_span_sec < 60 {
+                        if s.cpu_span_sec == 0 {
+                            "采样中".to_owned()
+                        } else {
+                            format!("{} 秒", s.cpu_span_sec)
+                        }
+                    } else {
+                        format!("{minutes} 分钟")
+                    };
+                    self.text([x, top + 23, 100, 17], &label, 0, self.dim, DT_CENTER);
+                    self.text(
+                        [x, top + 39, 100, 24],
+                        &percent(s.cpu_means[i]),
+                        2,
+                        self.ink,
+                        DT_CENTER,
+                    );
+                }
+                self.live_rows(v, m, top + 72, "高占用进程 · CPU");
             }
             Memory => {
                 let caption = snapshot_time
@@ -877,10 +912,12 @@ impl Canvas {
                 self.item(
                     450,
                     0,
-                    "预计剩余时间",
-                    &or_dash(p.remaining_min, |t| {
-                        format!("{} 小时 {} 分", t / 60, t % 60)
-                    }),
+                    if p.ac == Some(true) {
+                        "预计充满时间"
+                    } else {
+                        "预计可用时间"
+                    },
+                    &duration_label(p),
                 );
                 self.section(481, "电池详情");
                 self.readings(v, 506, &v.details.extra, "设备未提供电池详情");
@@ -942,7 +979,11 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(power_state(p), "已接电 · 未充电");
+        assert_eq!(duration_label(p), "未充电");
         p.charging = Some(true);
         assert_eq!(power_state(p), "正在充电");
+        assert_eq!(duration_label(p), "—");
+        p.percent = Some(100.);
+        assert_eq!(duration_label(p), "已充满");
     }
 }

@@ -1,0 +1,12 @@
+Pulse Rust  ·  Windows 11 x64
+https://github.com/wang2000star/windows-stats
+
+1. 将 ZIP 完整解压到固定目录。双击 Pulse-Rust.exe，主程序以普通权限运行。
+2. 首次使用 CPU 温度时，点击 CPU 面板的「安装温度服务」，或双击同目录 Pulse.Thermal.msi，确认 Windows 管理员提示。已安装 0.10.0 温度服务可继续使用。
+3. 左键点击任务栏指标展开详情，滚轮上下浏览，Esc 收起。右键可更改样式、位置、显示项目、登录启动或退出。
+4. 升级前请先右键退出，再替换文件。设置位于 %LOCALAPPDATA%\PulseRust\settings.json。
+5. 卸载前关闭 Pulse 的登录启动并退出程序。通过 Windows「已安装的应用」卸载「Pulse CPU 温度采集」，再移除解压目录。
+
+程序和安装包未签名。请通过项目 GitHub Releases 下载，在 PowerShell 中用 Get-FileHash 检查 ZIP 的 SHA-256。
+温度服务使用 LocalSystem 权限，主程序退出后服务会停止。部分硬件需要额外的厂商支持或驱动，本程序不会自动安装驱动。
+网关测试仅在点击后进行，结果只反映到本地路由器的往返情况。分享截图前请遮挡地址和进程名。
