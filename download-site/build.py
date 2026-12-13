@@ -1,0 +1,205 @@
+"""Build the static site from a verified GitHub release, using Python 3.11+."""
+from hashlib import sha256
+from html import escape
+from pathlib import Path
+from shutil import copyfile
+import argparse
+import re
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+BASE = 'https://wfz521.com/pulse/'
+REPO = 'https://github.com/wang2000star/windows-stats'
+VERSION = '0.15.0'
+DIGEST = 'fd2f8cd08c1848c7c76e84806b8c756cb5aaaf4bf7eb7d62d1187ea27aa9735e'
+ASSET = f'Pulse-Rust-{VERSION}-win-x64.zip'
+DOWNLOAD = f'download/v{VERSION}/{ASSET}'
+RELEASE = f'{REPO}/releases/download/v{VERSION}/{ASSET}'
+OUT = ROOT / 'target' / 'pulse-site'
+
+
+def policy(zh):
+    # Only the headings, lists, inline code, emphasis and support link used in our policies.
+    path = ROOT / ('PRIVACY.md' if zh else 'PRIVACY.en.md')
+    parts = []
+    listing = False
+    for line in path.read_text(encoding='utf-8').splitlines()[3:]:
+        if not line.strip():
+            continue
+        item = line.startswith('- ')
+        if listing != item:
+            parts.append('<ul>' if item else '</ul>')
+            listing = item
+        if line.startswith('## '):
+            parts.append(f'<h2>{escape(line[3:])}</h2>')
+            continue
+        text = escape(line.removeprefix('- '))
+        text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
+        text = re.sub(r'`([^`]+)`', r'<code>\1</code>', text)
+        text = re.sub(r'\[([^\]]+)\]\((https://github.com/[^)]+)\)', r'<a href="\2">\1</a>', text)
+        tag = 'li' if item else 'p'
+        parts.append(f'<{tag}>{text}</{tag}>')
+    if listing:
+        parts.append('</ul>')
+    return '\n'.join(parts)
+
+
+def icon(name):
+    paths = {
+        'download': 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+        'arrow': 'M5 19 19 5M6 5h13v13',
+        'globe': 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2C6 7 6 17 12 22 18 17 18 7 12 2Z',
+        'expand': 'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+        'close': 'M6 6l12 12M6 18 18 6',
+        'cpu': 'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+        'ram': 'M2 6h20v11H2zM6 10v3m4-3v3m4-3v3m4-3v3M6 17v2m4-2v2m4-2v2m4-2v2',
+        'gpu': 'M3 4h18v13H3zM8 21h8m-4-4v4M7 12l3-3 3 3 4-4',
+        'net': 'M3 7q9-8 18 0M6 11q6-6 12 0m-9 4q3-3 6 0m-3 4h.01',
+    }
+    return f'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="{paths[name]}"/></svg>'
+
+
+def render(zh, privacy=False):
+    def t(en, cn):
+        return cn if zh else en
+
+    lang = t('en', 'zh-CN')
+    prefix = t('', '../')
+    sub = t('', 'zh-CN/')
+    slug = 'privacy.html' if privacy else ''
+    alt = t('zh-CN/', '../') + slug
+    destination = OUT / sub / (slug or 'index.html')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    privacy_label = t('Privacy policy', '隐私政策')
+    setup = t('Installation', '安装指南')
+    title = (privacy_label + ' · Pulse Metrics' if privacy else
+             t('Pulse Metrics · Windows 11 taskbar monitor', 'Pulse Metrics · Windows 11 任务栏系统监控'))
+    description = t('Monitor CPU, memory, GPU and network traffic from your Windows 11 taskbar. Free download for x64. English and Simplified Chinese.',
+                    '在 Windows 11 任务栏查看 CPU、内存、显卡、温度和进程网速。免费下载 x64 版，支持英文和简体中文。')
+    if privacy:
+        description = t('What Pulse Metrics reads on your PC, what it stores and how to delete your settings.',
+                        '了解 Pulse Metrics 在本机读取、保留的数据及偏好设置的删除方法。')
+    cells = [
+        ('cpu', '01-CPU', 'CPU', t('CPU load, package temperature and top processes', '处理器负载、封装温度和高占用进程')),
+        ('ram', '03-Memory', t('Memory', '内存'), t('Available memory and private working sets', '可用内存与进程专用工作集')),
+        ('gpu', '04-GPU', 'GPU', t('GPU engine activity and video memory', '显卡引擎负载与显存用量')),
+        ('net', '02-Network', t('Network', '网络'), t('Upload and download speeds by process', '各进程上传与下载速率')),
+    ]
+    assets = prefix + 'assets/'
+    image = assets + t('en-US/', 'zh-CN/')
+    links = ''.join(
+        f'<a href="{image}{name}.png" data-caption="{caption}" aria-current="{str(i == 0).lower()}">{icon(key)}{label}</a>'
+        for i, (key, name, label, caption) in enumerate(cells)
+    )
+    if privacy:
+        content = f"""
+        <article class="policy">
+          <a href="./">← {t('Back to Pulse Metrics', '返回 Pulse Metrics')}</a>
+          <h1>{privacy_label}</h1>
+          {policy(zh)}
+        </article>"""
+    else:
+        content = f"""
+        <section class="hero wrap">
+          <div class="copy">
+            <div class="meta"><span class="dot"></span>v{VERSION} <b>·</b> WINDOWS 11 <b>/</b> x64</div>
+            <h1>{t('Your PC,', '电脑状态，')}<br><span>{t('at a glance.', '一目了然。')}</span></h1>
+            <p class="lead">{t('See CPU load, memory, GPU and network speeds in your taskbar. Click a reading to find out which app is slowing you down.', '在任务栏查看 CPU、内存、显卡和网速。电脑变慢时，点开一项指标，看看是哪个程序占用了资源。')}</p>
+            <div class="actions">
+              <a class="primary" href="{prefix}{DOWNLOAD}" download>{icon('download')}{t('Download for Windows', '本站下载 Windows 版')}</a>
+              <a class="secondary" href="{RELEASE}">{t('GitHub mirror', 'GitHub 下载')}{icon('arrow')}</a>
+            </div>
+            <p class="fine">{t('Free', '免费')} · ZIP · 3.1 MiB · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
+          </div>
+          <figure aria-label="{t('Panel previews', '面板预览')}">
+            <a id="preview" class="preview" href="{image}01-CPU.png" aria-label="{t('Enlarge screenshot', '放大查看截图')}">
+              <img src="{image}01-CPU.png" alt="{cells[0][3]}" width="1600" height="1440" fetchpriority="high">
+              <span>{icon('expand')}</span>
+            </a>
+            <div class="choices">{links}</div>
+            <figcaption aria-live="polite">{cells[0][3]}</figcaption>
+          </figure>
+        </section>
+        <section id="install" class="wrap guide">
+          <div class="headline"><h2>{t('Get started', '安装指南')}</h2>
+          <a href="{REPO}/releases/tag/v{VERSION}">{t('Release notes', '版本说明')}{icon('arrow')}</a></div>
+          <ol>
+            <li><h3>{t('Extract the ZIP', '完整解压')}</h3><p>{t('Compare the SHA-256 with the GitHub release, then extract all files to a permanent folder. The portable app and installer are unsigned.', '对照 GitHub 发布页的 SHA-256 核对文件，再解压到固定目录。便携版程序和安装包均未签名。')}</p></li>
+            <li><h3>{t('Open Pulse-Rust.exe', '运行 Pulse-Rust.exe')}</h3><p>{t('Start the portable app as a standard user. Right-click the bar to change language, layout and metrics. Hold Ctrl and drag to move it.', '双击即可用普通权限运行。右键监控条，选择「Language / 语言 → 简体中文」。按住 Ctrl 拖动可自由定位。')}</p></li>
+            <li><h3>{t('Enable sensors', '启用温度和进程网速')}</h3><p>{t('For CPU temperature and per-process speeds, run Pulse.Thermal.msi with administrator approval. Temperature support varies by hardware and driver.', '运行 Pulse.Thermal.msi 并确认管理员提示，即可启用 CPU 温度与进程网速。温度读数取决于硬件和驱动。')}</p></li>
+          </ol>
+          <details><summary>{t('How do I verify the download?', '如何校验下载的文件？')}</summary>
+            <p>{t('Run this in PowerShell in your download folder and compare the result with the hash below.', '在下载目录打开 PowerShell，执行命令后与下方校验值对比。')}</p>
+            <pre>Get-FileHash .\\{ASSET} -Algorithm SHA256</pre><code>{DIGEST}</code>
+          </details>
+          <details><summary>{t('How do I switch languages or upgrade?', '如何切换语言或更新版本？')}</summary>
+            <p>{t('Choose Language / 语言 on the right-click menu. English is the default. Pulse remembers your choice. To update, exit Pulse before replacing files or upgrading the service.', '右键菜单中的「Language / 语言」可在英文和简体中文之间切换，默认英文并记住你的选择。升级程序或服务前请先右键退出 Pulse。')}</p>
+          </details>
+          <details><summary>{t('Where does my data go?', '监控数据会上传吗？')}</summary>
+            <p>{t('Readings stay in memory on your PC. Pulse saves your preferences locally. The router test contacts your local gateway only when you start it. All previews above use sample data.', '监控读数只保留在本机内存，界面偏好存储在本地。仅在你主动测试时向本地网关发出请求。网页上的截图均使用示例数据。')} <a href="privacy.html">{privacy_label}</a></p>
+          </details>
+        </section>
+        <dialog aria-label="{t('Screenshot', '应用截图')}"><form method="dialog"><button aria-label="{t('Close', '关闭')}" autofocus>{icon('close')}</button></form><img alt=""></dialog>
+        <script src="{assets}preview.js" defer></script>"""
+    destination.write_text(f"""<!doctype html>
+<html lang="{lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content="{description}">
+  <link rel="canonical" href="{BASE}{sub}{slug}">
+  <link rel="alternate" hreflang="en" href="{BASE}{slug}">
+  <link rel="alternate" hreflang="zh-CN" href="{BASE}zh-CN/{slug}">
+  <link rel="alternate" hreflang="x-default" href="{BASE}{slug}">
+  <meta property="og:title" content="{title}">
+  <meta property="og:description" content="{description}">
+  <meta property="og:image" content="{BASE}assets/{t('en-US','zh-CN')}/01-CPU.png">
+  <link rel="icon" href="{assets}pulse.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{assets}site.css">
+</head>
+<body>
+  <header><nav class="wrap">
+    <a class="brand" href="./"><img src="{assets}pulse.svg" width="36" height="36" alt="">Pulse Metrics</a>
+    <a class="guide-link" href="./#install">{setup}</a>
+    <a href="{REPO}">GitHub{icon('arrow')}</a>
+    <a class="lang" href="{alt}" lang="{t('zh-CN','en')}" hreflang="{t('zh-CN','en')}">{icon('globe')}{t('简体中文','English')}</a>
+  </nav></header>
+  <main>{content}</main>
+  <footer class="wrap">
+    <a href="./" class="foot-logo"><img src="{assets}pulse.svg" width="24" height="24" alt="">Pulse Metrics</a>
+    <a href="{REPO}/issues">{t('Support','问题反馈')}</a>
+    <a href="privacy.html">{privacy_label}</a>
+    <a href="https://beian.miit.gov.cn/">豫ICP备2026051617号-1</a>
+  </footer>
+</body>
+</html>
+""", encoding='utf-8')
+
+
+def build(archive):
+    if sha256(archive.read_bytes()).hexdigest() != DIGEST:
+        raise SystemExit('Expected the published GitHub ZIP, not a local rebuild.')
+    root = OUT / 'assets'
+    root.mkdir(parents=True, exist_ok=True)
+    for name in ('site.css', 'pulse.svg', 'preview.js'):
+        copyfile(HERE / name, root / name)
+    for lang in ('en-US', 'zh-CN'):
+        (root / lang).mkdir(exist_ok=True)
+        for name in ('01-CPU', '02-Network', '03-Memory', '04-GPU'):
+            path = ROOT / 'docs' / 'images' / lang / (name + '.png')
+            copyfile(path, root / lang / path.name)
+    binary = OUT / DOWNLOAD
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    copyfile(archive, binary)
+    binary.with_suffix('.zip.sha256').write_bytes(f'{DIGEST}  {ASSET}\n'.encode('ascii'))
+    for zh in (False, True):
+        render(zh)
+        render(zh, privacy=True)
+    print(OUT)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('zip', type=Path, help=RELEASE)
+    build(parser.parse_args().zip)

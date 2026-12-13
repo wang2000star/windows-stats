@@ -4,7 +4,7 @@
 
 A lightweight taskbar monitor for **Windows 11 x64**, built with Rust and Win32. See CPU load, memory use, GPU activity and network speeds at a glance. Click a metric to find the process behind a spike.
 
-[Download for Windows](https://github.com/wang2000star/windows-stats/releases/latest) · [Quick start](#quick-start) · [Privacy](PRIVACY.en.md) · [Report an issue](https://github.com/wang2000star/windows-stats/issues)
+[Website & download](https://wfz521.com/pulse/) · [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest) · [Quick start](#quick-start) · [Privacy](PRIVACY.en.md) · [Report an issue](https://github.com/wang2000star/windows-stats/issues)
 
 **Language** · Starting with 0.15.0, Pulse opens in English. Right-click the bar and choose **Language / 语言 → 简体中文** to switch to Simplified Chinese. Choose **English** to switch back. Changes take effect immediately and survive restarts and layout resets.
 

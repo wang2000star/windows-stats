@@ -4,7 +4,7 @@
 
 在 Windows 11 任务栏查看 CPU、内存、GPU、磁盘、网络、电池和 CPU 封装温度。点击指标就能看到最近的趋势和高占用进程。便携版名为 Pulse Rust，使用 Rust 和 Win32 绘制。
 
-[下载便携版](https://github.com/wang2000star/windows-stats/releases/latest) · [使用说明](#使用) · [隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wang2000star/windows-stats/issues)
+[官网与直接下载](https://wfz521.com/pulse/zh-CN/) · [GitHub 下载](https://github.com/wang2000star/windows-stats/releases/latest) · [使用说明](#使用) · [隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wang2000star/windows-stats/issues)
 
 **语言切换**　从 0.15.0 开始，首次启动默认英文。右键监控条，选择 **Language / 语言 → 简体中文**，立即生效。重启或恢复默认布局都会保留选择。旧版没有语言菜单。
 
