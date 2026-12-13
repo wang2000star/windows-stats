@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use std::{
     ffi::OsStr,
     os::windows::ffi::OsStrExt,
@@ -26,7 +27,8 @@ fn command(path: &Path) -> Vec<u16> {
 const RUN: *const u16 = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const ENTRY: *const u16 = w!("PulseRust");
 pub fn login_enabled() -> Result<bool, &'static str> {
-    let path = std::env::current_exe().map_err(|_| "无法定位主程序。")?;
+    let path = std::env::current_exe()
+        .map_err(|_| tr("Cannot locate the application.", "无法定位主程序。"))?;
     let mut entry = [0u16; 512];
     let mut size = size_of_val(&entry) as u32;
     // SAFETY: RegGetValueW receives the length of the writable buffer in bytes.
@@ -46,16 +48,26 @@ pub fn login_enabled() -> Result<bool, &'static str> {
         ERROR_SUCCESS if entry.get(..size as usize / 2) == Some(command(&path).as_slice()) => {
             Ok(true)
         }
-        ERROR_SUCCESS => Err("已有其他路径的 PulseRust 登录项。请先在原版本中关闭自启。"),
-        _ => Err("无法读取当前用户的登录项。"),
+        ERROR_SUCCESS => Err(tr(
+            "A different copy of Pulse is set to start at sign-in. Disable that option in the other copy first.",
+            "已有其他路径的 PulseRust 登录项。请先在原版本中关闭自启。",
+        )),
+        _ => Err(tr(
+            "Cannot read your startup entry.",
+            "无法读取当前用户的登录项。",
+        )),
     }
 }
 pub fn toggle_login() -> Result<(), &'static str> {
     let enabled = login_enabled()?;
-    let path = std::env::current_exe().map_err(|_| "无法定位主程序。")?;
+    let path = std::env::current_exe()
+        .map_err(|_| tr("Cannot locate the application.", "无法定位主程序。"))?;
     let line = command(&path);
     if !enabled && line.len() > 260 {
-        return Err("程序路径太长，请移到较短的路径后再开启登录启动。");
+        return Err(tr(
+            "Move Pulse to a shorter path before enabling launch at sign-in.",
+            "程序路径太长，请移到较短的路径后再开启登录启动。",
+        ));
     }
     // SAFETY: only the named value for this executable is modified; no elevated startup entry.
     let result = unsafe {
@@ -75,7 +87,10 @@ pub fn toggle_login() -> Result<(), &'static str> {
     if result == ERROR_SUCCESS {
         Ok(())
     } else {
-        Err("无法更改当前用户的登录项。")
+        Err(tr(
+            "Cannot update your startup entry.",
+            "无法更改当前用户的登录项。",
+        ))
     }
 }
 
@@ -102,7 +117,10 @@ pub fn temperature_action(bar: HWND) {
     let Some(path) = path.filter(|p| p.is_file()) else {
         notify(
             bar,
-            "请使用完整发布包中的 Pulse.Thermal.msi 安装 CPU 温度服务。",
+            tr(
+                "Install the CPU temperature service using Pulse.Thermal.msi from the full download.",
+                "请使用完整发布包中的 Pulse.Thermal.msi 安装 CPU 温度服务。",
+            ),
         );
         return;
     };
@@ -113,7 +131,10 @@ pub fn temperature_action(bar: HWND) {
     {
         notify(
             bar,
-            "无法打开温度服务安装包，请检查 Windows Installer 和文件位置。",
+            tr(
+                "Cannot open the service installer. Check the file location and Windows Installer.",
+                "无法打开温度服务安装包，请检查 Windows Installer 和文件位置。",
+            ),
         );
     }
 }

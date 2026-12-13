@@ -1,102 +1,98 @@
-# Windows Stats · Pulse Rust 0.14.0
+# Pulse Metrics
 
-面向 Windows 11 x64 的轻量任务栏监控工具。Rust 主程序使用 Win32 绘制状态条和详情面板。支持 CPU、内存、GPU、磁盘、网络、电池和 CPU 封装温度。
+**English** · [简体中文](README.zh-CN.md)
 
-## 快速开始
+A lightweight taskbar monitor for **Windows 11 x64**, built with Rust and Win32. See CPU load, memory use, GPU activity and network speeds at a glance. Click a metric to find the process behind a spike.
 
-从 [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest) 下载以 `win-x64.zip` 结尾的文件，核对同名 `.sha256` 校验文件后完整解压，运行 `Pulse-Rust.exe`。首次使用封装温度时从 CPU 面板安装温度服务。主程序和安装包未签名。旧版服务可以继续测温。使用进程网速前请右键退出主程序，再安装 0.14.0 或更高版本的服务。
+[Download for Windows](https://github.com/wang2000star/windows-stats/releases/latest) · [Quick start](#quick-start) · [Privacy](PRIVACY.en.md) · [Report an issue](https://github.com/wang2000star/windows-stats/issues)
 
-自行编译请在 Windows 上安装 Rust stable（`x86_64-pc-windows-msvc`）、MSVC 链接器及 Windows SDK，并在项目根目录用 PowerShell 7 构建。
+**Language** · Starting with 0.15.0, Pulse opens in English. Right-click the bar and choose **Language / 语言 → 简体中文** to switch to Simplified Chinese. Choose **English** to switch back. Changes take effect immediately and survive restarts and layout resets.
 
-~~~powershell
-.\scripts\build.ps1
-& ".\发布\Pulse-Rust\Pulse-Rust.exe"
-~~~
+<p>
+  <img src="docs/images/en-US/01-CPU.png" width="49%" alt="CPU panel with package temperature, per-core load and top processes">
+  <img src="docs/images/en-US/03-Memory.png" width="49%" alt="Light memory panel showing system commit and private working sets">
+</p>
 
-完整构建还需要 .NET SDK、Native AOT 编译工具和 WiX，详见[开发与验证](#开发与验证)。需要 CPU 封装温度时，请先退出正在运行的发布版，执行 `.\scripts\build.ps1 -WithThermal`，再按[温度服务安装说明](docs/温度助手和登录启动.md)安装同目录的 MSI。
+Rendered by Pulse with sample data. See the [Network](docs/images/en-US/02-Network.png) and [GPU](docs/images/en-US/04-GPU.png) panels too.
 
-## 使用
+## Quick start
 
-主程序默认以普通权限运行，每秒采集主要指标，图表保留最近 60 次数据。经典 CPU 平均占用单独保留最多 15 分钟的使用率和时间。两者都只保存在内存中。CPU 和内存详情收起时，进程数、线程数及系统提交、内核、缓存明细每 10 秒刷新。打开对应详情后每秒刷新。历史回看时会标明复用的系统快照时间。默认不开启登录启动。安装温度服务后，主程序会自动按需连接。
+1. Download the `win-x64.zip` archive and its `.sha256` file from [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest). For the bilingual interface, choose 0.15.0 or newer or [build from source](#build-from-source).
+2. Run `Get-FileHash .\Pulse-Rust-*-win-x64.zip -Algorithm SHA256` in PowerShell and compare the matching hash. The portable executable and installer are unsigned.
+3. Extract the entire ZIP to a permanent folder. Open **Pulse-Rust.exe** as a standard user. The portable build is called Pulse Rust. Pulse Metrics is the Microsoft Store edition.
+4. For CPU package temperature, click **Install sensors** in the CPU panel or open `Pulse.Thermal.msi`. Windows asks for administrator approval. [Sensor service and startup](docs/Sensors.md) covers upgrades, limitations and removal.
 
-- 没有配置文件时先显示「经典菜单栏」。从左到右依次为 CPU、RAM、DISK、网络和电池。没有检测到电池时省略电池。DISK 是 Windows 系统卷的已用比例，每 10 秒更新。红点为上传，蓝点为下载。电池上的插头表示已接电，点开可区分正在充电和接电未充电。
-- 右键「任务栏样式」选择「双排图标」或「经典菜单栏」。经典和其他样式各自保留显示项目、顺序、边框、列分隔线及是否自动显示温度。已有配置沿用原先的样式。「恢复默认布局」会重置到双排。经典菜单栏在跟随系统时使用深灰色详情面板，状态条跟随系统明暗。选择「外观 → 浅色」可同时使用浅色面板。
-- 经典模式的 CPU 圆环用红蓝区分系统和用户占用。频率为 Windows 报告的逻辑处理器当前频率的平均值。内存圆环的橙色段为非分页池，蓝色为其余已用物理内存。系统缓存、内核内存和已提交量口径不同，不能相加。磁盘和网络速率图分别在上半区显示写入、上传，下半区显示读取、下载，各自按峰值缩放。网卡历史记录物理网卡的连接状态。互联网状态来自 Windows 的联网提示。打开网络面板不会触发网关测试。
-- 双排图标中同列的上下两项可分别点击。单独成列的 CPU、内存、GPU 或温度下方显示最近 16 次采样的趋势。↓ 表示下载，↑ 表示上传，R 表示磁盘读取，W 表示写入。
-- 双排中，两个独立指标共用一列时会用短横线分隔。网络上下行、磁盘读写和同一指标的趋势图保持连在一起。右键「外观」可分别开关「圆角边框」「列间分隔线」「行间分隔线」，也可选浅色、深色或跟随系统。右键「任务栏样式」可切换到双排或单行。
-- 经典 CPU 面板默认显示封装温度。点击温度区域可在负载和温度历史之间切换。温度统计只计算历史中的有效读数。右键「显示项目 → CPU 温度（独立一栏）」只改变任务栏布局，隐藏独立栏时仍采集温度。
-- 右键「显示项目 → 图形处理器」可添加 GPU，点击即可在任意任务栏样式中查看详细面板。面板收起时停止显存统计和 GPU 进程排名。隐藏 GPU 或磁盘会在下一次采样时释放对应的系统性能计数器，两项均隐藏时关闭该查询。重新显示后速率可能需要两次采样才能恢复。
-- 左键展开详情。点击右上角图钉可让详情在切换应用时继续显示，再点一次取消固定。在状态条上悬停约 165 毫秒可切换到另一个指标，也可按 ← / → 切换。再次单击同一指标、点关闭按钮或按 Esc 收起。右键「任务栏样式」可关闭「展开后悬停切换」。
-- 将鼠标移到图表上查看指定时刻的数据。图表和已记录的数值保持在回看时的状态，实时进程和分区明细会隐藏，实时采样和状态条更新会继续。移出图表即回到最新读数。纵轴上限显示在图表左上角，CPU、GPU 和速率图会随峰值调整范围。
-- 按住 Ctrl 用鼠标左键拖动状态条，在主屏内自由定位。重启后保留位置。右键「停靠位置」可恢复自动停靠。右键还能选择单行图标、极简、紧凑、带趋势图、单色显示，切换指标或移动当前项。
-- 支持任务栏左端、左侧空白区居中、靠近开始按钮、顶部悬浮。状态条是独立置顶窗口。任务栏定位使用主屏 Windows 11 居中布局的空白区域估算，空间不足时自动收窄或浮到顶部。
-- 设置写入 `%LOCALAPPDATA%\PulseRust\settings.json`。右键「恢复默认布局」可重置。单行图标和极简模式的 B、K、M、G 是每秒速率缩写，单位以 1024 进位。
-- CPU 来自系统时间差值，详情页最多显示 32 个逻辑处理器柱条，更多时分组显示平均值。内存为物理内存占比，GPU 为最忙引擎的负载，网络合计活动物理以太网及 Wi-Fi 网卡，磁盘是所有物理盘的读写速率。网络不单独累计 VPN 或虚拟交换机。缺失值显示为「—」。
-- 打开 CPU 或内存详情时，后台按同名进程汇总 CPU 占用或专用工作集，经典面板最多显示五项，原面板最多显示三项。CPU 需要两次采样。磁盘页显示前三个固定盘符的可用空间和总量，每 10 秒刷新。网络页累计本次启动后的接收和发送量。进程名不写入配置或历史数据。尚未充分验证多屏、混合 DPI、自动隐藏任务栏及非居中布局。
+Exit Pulse before replacing files. Per-process network rates require both client and service version 0.14.0 or later. Older services can still provide temperature readings.
 
-## 经典菜单栏的详情指标
+## Using Pulse
 
-点击指标展开面板。超出可用高度时用滚轮、上下方向键、Page Up、Page Down、Home 或 End 浏览。详情按需读取，首次打开可能要等待一到两次采样。回看历史时隐藏只反映当前状态的明细。
-
-| 面板 | 新增读数和限制 |
+| To… | Action |
 | --- | --- |
-| CPU | 按实际时长统计 1、5、15 分钟平均占用。首分钟显示已记录秒数，其余窗口满后显示。间隔超过 5 秒、读数中断或关闭经典 CPU 指标会重新计时。按 Windows 效率等级显示物理核心数，组内使用率和频率按逻辑处理器平均。仅支持能一一对应的单处理器组、至多 32 个逻辑处理器。单一等级合并显示。 |
-| 内存 | 汇总 Windows 分页文件的已用量与总量。提交占比按已提交量除以提交上限计算。「压缩进程驻留」是 Windows Memory Compression 进程的专用工作集。「低内存警报」依据 Windows 的低内存通知，不能与 macOS 内存压力百分比换算。 |
-| GPU | 使用 Windows GPU 性能计数器。圆环取所有适配器中最忙的单个引擎。同类引擎仅显示最高值，同名进程先按具体引擎合计，再取最忙引擎，最多显示五项。专用和共享 GPU 内存为各适配器对应计数器的合计。仅负载保留历史。驱动未提供计数器时显示「—」。 |
-| 磁盘 | 按物理磁盘列出型号。受支持的 NVMe 设备显示温度、警告、厂商估算的磨损比例和累计读写量。磨损值可能超过 100%。其他设备尝试读取系统温度和健康状态。硬件信息缓存 30 秒。进程 I/O 排名包含文件、网络和其他设备的数据传输。 |
-| 网络 | 显示联网状态及已建立的 IPv4、IPv6 TCP 连接数，排除回环连接。展开经典网络面板后，0.14.0 服务按当前会话的 TCP、UDP 收发字节统计实时网速。合并同名进程，按收发总速率列出前五项。缺少服务或尚未收到有效速率时回退到 TCP 连接数。各活动物理接口分别显示实时下载、上传和链路速率。新连接或重置的计数器需两次有效采样。本机 IPv4 和物理地址默认遮挡，点击「显示地址」可临时查看，切换指标或关闭面板后重新隐藏。分享截图时仍需检查进程名和接口名称。 |
-| 电池 | 充电时按剩余待充容量和当前功率估算充满时间，限充和后段降速可能影响结果。放电时优先使用系统提供的剩余时间。另查询首个系统电池的设计容量、满充与设计容量比、循环次数、电压、估算电流和温度。详情缓存 3 秒。电流按功率绝对值与电压估算。电池容量比不能用来预测剩余寿命。 |
+| Inspect a metric | Click its taskbar value. Click again or press Esc to close. The upper and lower items in a shared column are separate targets. |
+| Keep details visible | Click the pin. Use ← and → to switch panels, or hover over another metric for about 165 ms. Disable this under **Taskbar style**. |
+| Inspect a spike | Hover over a graph. The selected history stays still while live sampling continues. Move off the graph to see current process and disk details. |
+| See more rows | Scroll, or use ↑, ↓, Page Up, Page Down, Home and End. |
+| Move the bar | Ctrl + drag on the primary display. Right-click **Position** for the left edge, empty space, Start button or floating placement. |
+| Customize | Right-click **Metrics** to add Graphics or another reading. Right-click a metric to move it. **Appearance** controls theme, borders, dividers and wallpaper tint. |
+| Change the layout | **Taskbar style** offers Classic menu bar, Two rows, Single row, Minimal, Compact and Trends. **Reset layout** returns to Two rows. |
 
-读数取决于硬件、驱动和权限。缺少读数时显示提示、短横线或省略该项。CPU 温度依赖已安装的采集服务。
+A new installation starts in Classic mode. The bar shows CPU, RAM, system drive usage, network and a battery if present. Red means upload and blue means download. Click the CPU temperature to switch between load and temperature history. Hiding the separate temperature column leaves sampling on.
 
-在经典网络面板点击「测试网关」，Pulse 会向活动物理网卡的本地私有 IPv4 默认网关每秒发送一次 ICMP 回显请求，共 10 次。点击「停止」、切换指标或收起面板即可中止。平均延迟只统计收到响应的请求，抖动取相邻两次有效延迟差的绝对值再求平均，未响应会打断相邻配对。结果仅反映到本地网关的往返情况。路由器可能不响应 ICMP，程序不会改测公网地址。
+Classic and other styles remember separate metric orders, borders, column dividers and automatic temperature columns. Two rows can show a 16-sample trend under a standalone CPU, memory, GPU or temperature value. Arrows show transfer direction. R and W denote disk reads and writes. Short rates use powers of 1024.
 
-「外观 → 面板跟随壁纸取色」从本地壁纸生成 24 × 15 色块用于面板底色。不会截取应用窗口或修改系统透明效果设置。
+Pulse uses a topmost window and estimates space on the primary display with a centered Windows 11 taskbar. It narrows or floats at the top if needed. Multi-monitor setups, mixed DPI, auto-hide and left-aligned taskbars have limited testing.
 
-## 温度服务与登录启动
+## Reading the panels
 
-[首次安装和卸载](docs/温度助手和登录启动.md)。主程序保持普通权限。温度服务使用 .NET Native AOT 将 LibreHardwareMonitorLib 和运行时代码编译为独立的 x64 程序，需受支持的传感器和驱动，无需另装 .NET 运行时。主程序退出或异常结束后服务自动停止，安装记录保留。右键「登录时启动 Pulse」仅决定主程序是否随当前用户登录启动，默认关闭。
+Main readings update once a second. Charts retain 60 samples in memory. Some details take two samples to appear. A dash indicates an unavailable reading.
 
-## 开发与验证
+| Panel | What the numbers mean |
+| --- | --- |
+| CPU | System and user time, package temperature, frequency reported by Windows, uptime and up to 32 logical CPU bars. The 1, 5 and 15 minute averages are time-weighted CPU usage. Core groups depend on the topology exposed by Windows. |
+| Memory | Physical RAM usage, nonpaged pool, system cache, page file and committed memory. Commit usage is committed bytes divided by the commit limit. These values overlap. The low-memory indicator comes from Windows. |
+| GPU | The busiest individual engine across adapters, dedicated and shared memory, and top processes grouped by name. Engine loads are not summed across adapters. GPU counters depend on the driver. |
+| Disk | The classic bar shows system volume usage. Graphs show reads and writes across physical disks. Compatible NVMe devices may expose temperature, warnings, wear and lifetime transfers. Process I/O can also include network and device traffic. |
+| Network | Physical Wi-Fi and Ethernet rates, session totals and adapter history. The classic panel ranks up to five process groups by combined TCP and UDP traffic in your session. It excludes loopback and falls back to TCP counts if rates are unavailable. VPNs and other sessions can make totals differ. |
+| Battery | Charge, power source, estimated time, capacity, cycles, voltage, current and temperature when available. Charging limits and changes in power affect estimates. |
 
-构建环境使用 Rust stable x86_64-pc-windows-msvc、Windows SDK 和 MSVC 链接器。Rust 依赖锁定在 Cargo.lock。关闭正在运行的 Rust 发布版后再覆盖发布文件。日常调试使用 cargo run，避免同时打开两个 Rust 实例。
+Opening a detail panel enables additional work. CPU and memory system details refresh every ten seconds when closed and every second when open. GPU process rankings and memory queries stop when the panel closes. Disk health is cached for 30 seconds and battery details for three. The CPU average uses up to 15 minutes of in-memory data.
+
+**Test router** sends up to ten ICMP requests to the active private IPv4 gateway, one per second. Stop it by closing the panel, switching metrics or choosing Stop. Latency and jitter describe the local hop only. **Show IP/MAC** reveals masked addresses until the panel closes or you switch metrics. Check process and adapter names before sharing a screenshot.
+
+## Privacy and startup
+
+No account, ads or analytics. Readings and rankings stay in memory. Wallpaper tint samples colors from the local wallpaper file. Preferences live in `%LOCALAPPDATA%\PulseRust\settings.json`. Launch at sign-in is off by default in the portable build. The sensor service runs on demand and stops after the client disconnects. See the [privacy policy](PRIVACY.en.md).
+
+## Build from source
+
+Install Rust stable for `x86_64-pc-windows-msvc`, the MSVC linker, Windows SDK and PowerShell 7. Close any running copy before replacing it.
 
 ~~~powershell
 cargo test --locked
 cargo run --locked -- --probe
 cargo run --locked
-.\scripts\build.ps1
-.\scripts\build.ps1 -WithThermal
 ~~~
 
-构建脚本依次执行 rustfmt、Clippy、单元测试和 release 构建。`-WithThermal` 额外使用 .NET SDK、Native AOT 工具链、锁定的 NuGet 依赖和 WiX 5.0.2 构建服务安装包，并复制 Temperature.ps1。发布文件为 Pulse-Rust.exe、Pulse.Thermal.msi 和 Temperature.ps1。另有本机温度测试 `cargo test --locked live_temperature -- --ignored --nocapture`，需先关闭主程序。
+For distributable builds, run the following from the repository root. The standard build checks formatting, Clippy and unit tests before compiling in release mode.
 
-| 模块 | 职责 |
-| --- | --- |
-| src/model.rs | 设置、数值格式、布局边界与历史队列 |
-| src/sensors.rs | 系统计数器、网络接口和温度有效期 |
-| src/sensors/averages.rs | 按时间加权的 CPU 占用与采样中断处理 |
-| src/ui.rs | Win32 消息循环、独立采样线程、菜单和窗口定位 |
-| src/paint.rs | GDI 双缓冲、任务栏和详情绘制 |
-| src/paint/classic.rs | 经典菜单栏、占用圆环、双向历史图和电池详情 |
-| src/details.rs | 按需读取进程计数器和盘符容量 |
-| src/details/system.rs | CPU 分组、分页文件和本机网络接口 |
-| src/details/gpu.rs | GPU 性能计数器读取与引擎、进程排名 |
-| src/details/network.rs、traffic.rs | Windows 联网状态、TCP 连接统计、进程实时速率与排名 |
-| sensor-bridge/NetworkTrace.cs、Traffic.cs | 实时 ETW 订阅、限量聚合和会话过滤 |
-| src/details/gateway.rs | 本地网关选择、测试与延迟统计 |
-| src/hardware.rs | 电池、存储设备和 NVMe 健康日志只读查询 |
-| src/material.rs | 壁纸取色与面板背景绘制 |
-| src/icons.rs | 矢量图标和圆角绘制 |
-| src/integration.rs | 登录项和安装入口 |
-| src/chart.rs | GDI+ 抗锯齿曲线和渐变填充 |
-| src/thermal.rs | 服务连接、读取、重试和状态 |
-| sensor-bridge | Native AOT 温度采集服务与 WiX 安装清单 |
+~~~powershell
+.\scripts\build.ps1 -Destination target/dist
+& ".\target\dist\Pulse-Rust.exe"
+~~~
 
-完整构建后运行 `.\scripts\package.ps1` 可生成带快速指南、第三方声明和 SHA-256 校验文件的发布包。GitHub Actions 对 main 的推送执行 Windows 构建及校验。仅推送与 Cargo.toml 版本相符的 v 前缀标签时发布 Release。
+The full build also needs .NET SDK 9 with Native AOT prerequisites and WiX 5.0.2, which the script installs locally if missing.
 
-后续修改指标时同步检查 Metric、ALL、布局宽度、采样值与菜单映射。新增平台调用将 unsafe 限制在 Windows 接口附近，并确保资源回收。UI 线程不做硬件枚举或阻塞式采样。
+~~~powershell
+.\scripts\build.ps1 -WithThermal -Destination target/dist
+.\scripts\package.ps1 -Destination target/dist -Output target/out
+~~~
 
-## Microsoft Store 开发版
+The ZIP includes the desktop app, service MSI, PowerShell helper, bilingual quick start and third-party notices. A SHA-256 file is written alongside it. See [Microsoft Store packaging](docs/Store.build.en.md) and the [English listing](docs/Store.en-US.md).
 
-商店版名为 Pulse Metrics。[MSIX 构建和验证说明](docs/Store.md)包含独立服务配置、测试方法和待核实的商店权限。有关本地数据处理和删除方式，请参阅[隐私政策](PRIVACY.md)。
+## Contributing
+
+- `src/ui.rs` manages the Win32 windows, menus and sampling thread. Keep hardware enumeration off the UI thread.
+- `src/model.rs` defines settings, layout and history. `src/i18n.rs` handles language selection. Use `tr` and `tr_format!` with English first, then Simplified Chinese. Keep display labels separate from privacy checks.
+- `src/paint` and `src/chart.rs` draw the panels. Run `cargo test --locked render_store_previews -- --ignored` to regenerate synthetic previews for both languages.
+- `src/sensors.rs`, `src/details` and `src/hardware.rs` read counters and device information. `sensor-bridge` contains the on-demand Native AOT service.
+- Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and tests both with and without `--features store`. GitHub Actions builds Windows x64 on main and publishes only on matching version tags.

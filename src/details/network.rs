@@ -1,6 +1,7 @@
 //! Passive network details, queried only while the network panel is visible.
 //! Keep counts by process, never retain remote endpoints or packet contents.
 use crate::hardware::Rows;
+use crate::i18n::tr;
 use std::{
     collections::HashMap,
     mem::{offset_of, size_of},
@@ -23,19 +24,19 @@ pub struct Network {
 fn connectivity() -> &'static str {
     let mut hint = NL_NETWORK_CONNECTIVITY_HINT::default();
     if unsafe { GetNetworkConnectivityHint(&mut hint) } != 0 {
-        return "未知";
+        return tr("Unknown", "未知");
     }
     let level = hint.ConnectivityLevel;
     if level == NetworkConnectivityLevelHintInternetAccess {
-        "在线"
+        tr("Online", "在线")
     } else if level == NetworkConnectivityLevelHintConstrainedInternetAccess {
-        "访问受限"
+        tr("Limited", "访问受限")
     } else if level == NetworkConnectivityLevelHintLocalAccess {
-        "仅本地"
+        tr("Local only", "仅本地")
     } else if level == NetworkConnectivityLevelHintNone {
-        "离线"
+        tr("Offline", "离线")
     } else {
-        "未知"
+        tr("Unknown", "未知")
     }
 }
 
@@ -117,7 +118,7 @@ fn rank(counts: HashMap<u32, usize>, mut names: HashMap<u32, String>) -> Rows {
     rows.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     rows.into_iter()
         .take(5)
-        .map(|(name, n)| (name, format!("{n} 条")))
+        .map(|(name, n)| (name, tr_format!("{n}", "{n} 条")))
         .collect()
 }
 
@@ -128,10 +129,10 @@ pub(super) fn read(speeds: Option<super::traffic::Report>) -> Network {
 
     let total = counts.values().sum::<usize>();
     let connections = match (v4, v6) {
-        (false, false) => "不可用".into(),
-        (true, true) => format!("{total} 条"),
-        (true, false) => format!("{total} 条 · IPv4"),
-        (false, true) => format!("{total} 条 · IPv6"),
+        (false, false) => tr("Unavailable", "不可用").into(),
+        (true, true) => tr_format!("{total}", "{total} 条"),
+        (true, false) => tr_format!("{total} · IPv4", "{total} 条 · IPv4"),
+        (false, true) => tr_format!("{total} · IPv6", "{total} 条 · IPv6"),
     };
     Network {
         status: connectivity(),
@@ -157,10 +158,7 @@ mod tests {
         );
         assert_eq!(
             rows,
-            [
-                ("app".into(), "7 条".into()),
-                ("PID 7".into(), "6 条".into())
-            ]
+            [("app".into(), "7".into()), ("PID 7".into(), "6".into())]
         );
     }
     #[test]

@@ -1,5 +1,6 @@
 //! Read-only, on-demand battery and disk telemetry. No device remains open between samples.
 use crate::details::size;
+use crate::i18n::tr;
 use std::{
     mem::{offset_of, size_of},
     ptr::{null, null_mut},
@@ -119,15 +120,21 @@ pub fn battery() -> Rows {
             }
             if info.Capabilities & BATTERY_CAPACITY_RELATIVE == 0 && valid(info.DesignedCapacity) {
                 rows.push((
-                    "设计容量".into(),
+                    tr("Design capacity", "设计容量").into(),
                     format!("{:.2} Wh", info.DesignedCapacity as f64 / 1000.),
                 ));
             }
             if let Some(ratio) = capacity_ratio(info.FullChargedCapacity, info.DesignedCapacity) {
-                rows.push(("满充 / 设计".into(), format!("{ratio:.1}%")));
+                rows.push((
+                    tr("Full / design", "满充 / 设计").into(),
+                    format!("{ratio:.1}%"),
+                ));
             }
             if valid(info.CycleCount) {
-                rows.push(("循环次数".into(), info.CycleCount.to_string()));
+                rows.push((
+                    tr("Cycle count", "循环次数").into(),
+                    info.CycleCount.to_string(),
+                ));
             }
             let wait = BATTERY_WAIT_STATUS {
                 BatteryTag: tag,
@@ -139,12 +146,12 @@ pub fn battery() -> Rows {
                 && valid(status.Voltage)
             {
                 rows.push((
-                    "电压".into(),
+                    tr("Voltage", "电压").into(),
                     format!("{:.2} V", status.Voltage as f64 / 1000.),
                 ));
                 if info.Capabilities & BATTERY_CAPACITY_RELATIVE == 0 && status.Rate != i32::MIN {
                     rows.push((
-                        "估算电流".into(),
+                        tr("Est. current", "估算电流").into(),
                         format!(
                             "{:.0} mA",
                             status.Rate.unsigned_abs() as f64 * 1000. / status.Voltage as f64
@@ -158,11 +165,14 @@ pub fn battery() -> Rows {
                 && (2332..=3732).contains(&kelvin)
             {
                 rows.push((
-                    "电池温度".into(),
+                    tr("Battery temp.", "电池温度").into(),
                     format!("{:.1} °C", kelvin as f64 / 10. - 273.15),
                 ));
             } else {
-                rows.push(("电池温度".into(), "设备未提供".into()));
+                rows.push((
+                    tr("Battery temp.", "电池温度").into(),
+                    tr("Not reported", "设备未提供").into(),
+                ));
             }
             // System power readings are aggregate. Do not silently merge two packs.
             break;
@@ -230,11 +240,11 @@ fn health(dev: &Device) -> Option<&'static str> {
     let b = dev.property(StorageDeviceManagementStatus)?;
     let h = read32(&b, offset_of!(STORAGE_DEVICE_MANAGEMENT_STATUS, Health))? as i32;
     if h == DiskHealthHealthy {
-        Some("正常")
+        Some(tr("Healthy", "正常"))
     } else if h == DiskHealthWarning {
-        Some("警告")
+        Some(tr("Warning", "警告"))
     } else if h == DiskHealthUnhealthy {
-        Some("异常")
+        Some(tr("Unhealthy", "异常"))
     } else {
         None
     }
@@ -248,7 +258,7 @@ pub fn disks() -> Rows {
         {
             continue;
         }
-        let label = format!("磁盘 {}", id.DeviceNumber);
+        let label = tr_format!("Disk {}", "磁盘 {}", id.DeviceNumber);
         let mut status = vec![];
         let mut io = None;
         if let Some(page) = nvme(&dev) {
@@ -257,11 +267,11 @@ pub fn disks() -> Rows {
                 status.push(format!("{}°C", k - 273));
             }
             status.push(if page[0] == 0 {
-                "无警告".into()
+                tr("No warnings", "无警告").into()
             } else {
-                format!("警告 {:02X}", page[0])
+                tr_format!("Warning {:02X}", "警告 {:02X}", page[0])
             });
-            status.push(format!("磨损 {}%", page[5]));
+            status.push(tr_format!("Wear {}%", "磨损 {}%", page[5]));
             let units = |i: usize| {
                 u128::from_le_bytes(page[i..i + 16].try_into().unwrap()) as f64 * 512_000.
             };
@@ -288,15 +298,15 @@ pub fn disks() -> Rows {
         });
         let mut rows = vec![(label, model.unwrap_or_else(|| "—".into()))];
         rows.push((
-            "温度 / 状态".into(),
+            tr("Temp / status", "温度 / 状态").into(),
             if status.is_empty() {
-                "暂无读数".into()
+                tr("No readings", "暂无读数").into()
             } else {
                 status.join(" · ")
             },
         ));
         if let Some(pair) = io {
-            rows.push(("累计读 / 写".into(), pair));
+            rows.push((tr("Total R / W", "累计读 / 写").into(), pair));
         }
         out.push((id.DeviceNumber, rows));
     }

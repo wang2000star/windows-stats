@@ -1,5 +1,6 @@
 //! Only sample process counters or local volumes while their panel is open.
 //! Names remain in the active view, never in the history or settings file.
+use crate::i18n::{Language, tr};
 use crate::model::Metric;
 use std::{
     collections::HashMap,
@@ -16,12 +17,26 @@ use windows_sys::{
     core::w,
 };
 
-static PANEL: AtomicU8 = AtomicU8::new(u8::MAX);
-// Publish the metric and its layout together so a switch cannot mix the two.
+// Privacy checks use stable keys, never a translated label.
+pub const IP_KEY: &str = "IPv4";
+pub const MAC_KEY: &str = "MAC";
+static PANEL: AtomicU8 = AtomicU8::new(CLOSED);
+// Snapshot language, metric and layout together for the sampling thread.
+const CHINESE: u8 = 0x40;
+const METRIC_MASK: u8 = 0x3f;
+const CLOSED: u8 = METRIC_MASK;
 const EXTENDED: u8 = 0x80;
 pub fn select(m: Option<Metric>, extended: bool) {
     let flag = if extended { EXTENDED } else { 0 };
-    PANEL.store(m.map_or(u8::MAX, |m| m as u8 | flag), Ordering::Relaxed);
+    let language = if Language::current() == Language::Chinese {
+        CHINESE
+    } else {
+        0
+    };
+    PANEL.store(
+        m.map_or(CLOSED, |m| m as u8 | flag) | language,
+        Ordering::Relaxed,
+    );
 }
 
 pub(crate) fn process_names<T>(counts: &HashMap<u32, T>) -> HashMap<u32, String> {
@@ -71,6 +86,7 @@ use crate::{
 pub(crate) use {network::Network as NetworkDetails, traffic::Report as TrafficReport};
 #[derive(Default, Clone)]
 pub struct Details {
+    pub language: Language,
     pub gpu: gpu::Summary,
     pub network: Option<network::Network>,
     pub extended: bool,
@@ -84,8 +100,13 @@ impl Details {
     pub fn current() -> Self {
         let id = PANEL.load(Ordering::Relaxed);
         Self {
-            metric: crate::model::ALL.get((id & !EXTENDED) as usize).copied(),
-            extended: id != u8::MAX && id & EXTENDED != 0,
+            metric: crate::model::ALL.get((id & METRIC_MASK) as usize).copied(),
+            language: if id & CHINESE != 0 {
+                Language::Chinese
+            } else {
+                Language::English
+            },
+            extended: id & EXTENDED != 0,
             ..Default::default()
         }
     }
@@ -150,10 +171,13 @@ impl Reader {
                 let mut memory = system::page_files();
                 let compression = self.processes.as_ref().and_then(|p| p.compression);
                 memory.push((
-                    "压缩进程驻留".into(),
+                    tr("Compression", "压缩进程驻留").into(),
                     compression.map_or_else(|| "—".into(), size),
                 ));
-                memory.push(("低内存警报".into(), system::low_memory().into()));
+                memory.push((
+                    tr("Low memory", "低内存警报").into(),
+                    system::low_memory().into(),
+                ));
                 memory
             }
             Some(Metric::Battery) => cached(&mut self.battery, 3, hardware::battery),
@@ -366,5 +390,24 @@ mod tests {
     #[test]
     fn binary_units() {
         assert_eq!(size(2. * 1024. * 1024. * 1024.), "2.0 GiB");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn sampler_inherits_panel_language_and_layout() {
+    for language in [Language::Chinese, Language::English] {
+        language.activate();
+        for metric in crate::model::ALL {
+            for extended in [false, true] {
+                select(Some(metric), extended);
+                let panel = Details::current();
+                assert_eq!(panel.language, language);
+                assert_eq!(panel.metric, Some(metric));
+                assert_eq!(panel.extended, extended);
+            }
+        }
+        select(None, false);
+        assert_eq!(Details::current().metric, None);
     }
 }

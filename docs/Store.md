@@ -1,6 +1,10 @@
 # Pulse Metrics 商店版
 
-面向 Windows 11 x64，使用原有 Rust 桌面程序和 Native AOT 采集服务。在合作伙伴中心选择 MSIX 或 PWA 应用。首次上传的 0.14.0.0 包已通过上传验证，三项受限能力需要批准。尚未提交认证。
+[English](Store.build.en.md) · **简体中文**
+
+面向 Windows 11 x64，使用原有 Rust 桌面程序和 Native AOT 采集服务。在合作伙伴中心选择 MSIX 或 PWA 应用。首次上传的 0.14.0.0 包已通过上传验证，三项受限能力需要批准。该版本已于 2026 年 12 月 13 日提交认证。
+
+从 0.15.0.0 起，MSIX 声明 en-US 和 zh-CN 两种语言。商店文案见 [English](Store.en-US.md) 和 [简体中文](Store.zh-CN.md)。使用 `cargo test --locked render_store_previews -- --ignored` 生成示例图，英文输出到 `target/store-previews/en-US`，中文输出到 `target/store-previews`，确认后分别更新 `docs/images/en-US` 和 `docs/images/zh-CN`。
 
 ## 构建
 
@@ -22,7 +26,7 @@
 
 [简体中文商品介绍、截图说明和英文审核资料](Store.zh-CN.md) · [隐私政策](../PRIVACY.md)
 
-在项目根目录运行 `cargo test --features store --locked render_store_previews -- --ignored` 可在 `target/store-previews` 生成四张 1600 × 1440 的 PNG。测试调用桌面程序的 GDI 渲染代码，使用示例数据和程序生成的背景，不读取用户桌面、进程列表或配置文件。截图生成逻辑仅编入测试程序。
+在项目根目录运行 `cargo test --features store --locked render_store_previews -- --ignored` 可在 `target/store-previews` 生成中英文各四张 1600 × 1440 的 PNG。测试调用桌面程序的 GDI 渲染代码，使用示例数据和程序生成的背景，不读取用户桌面、进程列表或配置文件。截图生成逻辑仅编入测试程序。
 
 ### 本地安装复测
 

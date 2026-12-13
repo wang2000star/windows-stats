@@ -79,10 +79,10 @@ try {
   <Logo>Assets\Logo50.png</Logo>
  </Properties>
  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
- <Resources><Resource Language="zh-CN"/></Resources>
+ <Resources><Resource Language="en-US"/><Resource Language="zh-CN"/></Resources>
  <Applications>
   <Application Id="PulseMetrics" Executable="PulseMetrics.exe" EntryPoint="Windows.FullTrustApplication">
-   <uap:VisualElements DisplayName="Pulse Metrics" Description="任务栏系统监控" BackgroundColor="transparent"
+   <uap:VisualElements DisplayName="Pulse Metrics" Description="Pulse Metrics" BackgroundColor="transparent"
      Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png">
    </uap:VisualElements>
    <Extensions>

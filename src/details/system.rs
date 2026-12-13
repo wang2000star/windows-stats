@@ -1,4 +1,5 @@
 //! Per-panel Windows metrics. Interface names and addresses never enter history.
+use crate::i18n::tr;
 use crate::{hardware::Rows, model::Sample};
 use std::{collections::BTreeMap, ffi::c_void, mem::size_of, net::Ipv4Addr, ptr::null_mut};
 use windows_sys::Win32::{
@@ -21,9 +22,9 @@ pub(super) fn low_memory() -> &'static str {
         if ok == 0 {
             "—"
         } else if low != 0 {
-            "已触发"
+            tr("Active", "已触发")
         } else {
-            "未触发"
+            tr("Inactive", "未触发")
         }
     }
 }
@@ -51,7 +52,10 @@ pub(super) fn page_files() -> Rows {
         }
     }
     let [used, total] = pages.map(|n| super::size(n as f64 * sys.dwPageSize as f64));
-    vec![("分页文件".into(), format!("{used} / {total}"))]
+    vec![(
+        tr("Page file", "分页文件").into(),
+        format!("{used} / {total}"),
+    )]
 }
 
 #[derive(Default)]
@@ -112,10 +116,10 @@ impl CpuGroups {
             .enumerate()
             .map(|(i, (&class, indices))| {
                 let name = match (self.0.len(), i) {
-                    (1, _) => "全部核心".into(),
-                    (2, 0) => "能效核".into(),
-                    (2, 1) => "性能核".into(),
-                    _ => format!("等级 {class}"),
+                    (1, _) => tr("All cores", "全部核心").into(),
+                    (2, 0) => tr("E-cores", "能效核").into(),
+                    (2, 1) => tr("P-cores", "性能核").into(),
+                    _ => tr_format!("Class {class}", "等级 {class}"),
                 };
                 let mut cores = [false; 256];
                 let mut load = 0u32;
@@ -173,12 +177,15 @@ pub(crate) fn interfaces(
             };
             let alias =
                 String::from_utf16_lossy(row.Alias.split(|v| *v == 0).next().unwrap_or_default());
-            result.push(("接口".into(), alias));
+            result.push((tr("Adapter", "接口").into(), alias));
             let [down, up] =
                 rates.map(|rate| crate::model::value(crate::model::Metric::Network, rate, false));
-            result.push(("实时 ↓ / ↑".into(), format!("{down} / {up}")));
             result.push((
-                "链路 ↓ / ↑".into(),
+                tr("Live ↓ / ↑", "实时 ↓ / ↑").into(),
+                format!("{down} / {up}"),
+            ));
+            result.push((
+                tr("Link ↓ / ↑", "链路 ↓ / ↑").into(),
                 format!(
                     "{} / {}",
                     speed(row.ReceiveLinkSpeed),
@@ -191,14 +198,17 @@ pub(crate) fn interfaces(
                 .map(|a| {
                     Ipv4Addr::from(a.Address.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes()).to_string()
                 });
-            result.push(("本机 IPv4".into(), ip.unwrap_or_else(|| "—".into())));
+            result.push((
+                crate::details::IP_KEY.into(),
+                ip.unwrap_or_else(|| "—".into()),
+            ));
             if let Some(mac) = row
                 .PhysicalAddress
                 .get(..row.PhysicalAddressLength as usize)
                 .filter(|m| !m.is_empty())
             {
                 result.push((
-                    "物理地址".into(),
+                    crate::details::MAC_KEY.into(),
                     mac.iter()
                         .map(|b| format!("{b:02X}"))
                         .collect::<Vec<_>>()
@@ -231,7 +241,7 @@ mod tests {
         let rows = g.rows(&s);
         assert_eq!(
             rows[1],
-            ("性能核 × 1".into(), "50.0%   ·   2200 MHz".into())
+            ("P-cores × 1".into(), "50.0%   ·   2200 MHz".into())
         );
         assert_eq!(speed(u64::MAX), "—");
     }

@@ -1,6 +1,7 @@
 //! PDH emits one row per process and GPU engine. Keep physical engines
 //! separate even if multiple adapters have the same type and engine number.
 use super::{Rows, process_names};
+use crate::i18n::tr;
 use std::collections::HashMap;
 use std::ptr::null_mut;
 use windows_sys::Win32::System::Performance::*;
@@ -82,16 +83,18 @@ pub(crate) fn memory(counter: PDH_HCOUNTER, buf: &mut Vec<u64>) -> Option<f64> {
 
 fn label(engine: &[u16]) -> String {
     let full = String::from_utf16_lossy(engine);
-    let kind = full.rsplit_once("_engtype_").map_or("其他", |(_, v)| v);
+    let kind = full
+        .rsplit_once("_engtype_")
+        .map_or(tr("Other", "其他"), |(_, v)| v);
     match kind.to_ascii_lowercase().as_str() {
-        "" => "未分类",
-        "gdi render" => "GDI 渲染",
+        "" => tr("Unknown", "未分类"),
+        "gdi render" => tr("GDI render", "GDI 渲染"),
         "3d" => "3D",
-        "videodecode" => "视频解码",
-        "videoencode" => "视频编码",
-        "videoprocessing" => "视频处理",
-        "copy" => "复制",
-        "compute" => "计算",
+        "videodecode" => tr("Video decode", "视频解码"),
+        "videoencode" => tr("Video encode", "视频编码"),
+        "videoprocessing" => tr("Video processing", "视频处理"),
+        "copy" => tr("Copy", "复制"),
+        "compute" => tr("Compute", "计算"),
         _ => kind,
     }
     .into()
@@ -157,8 +160,8 @@ fn aggregate<'a>(
             *v = v.max(n.min(100.));
         }
         // Give named engines priority over an unnamed idle driver slot.
-        if types.len() > 5 && types.get("未分类") == Some(&0.) {
-            types.remove("未分类");
+        if types.len() > 5 && types.get(tr("Unknown", "未分类")) == Some(&0.) {
+            types.remove(tr("Unknown", "未分类"));
         }
         summary.engines = rank(types);
         if !active.is_empty() {
@@ -227,7 +230,7 @@ mod tests {
         assert_eq!(aggregate(iter(), None, |_| panic!()), peak);
         assert_eq!(
             summary.engines,
-            [("3D".into(), 65.), ("视频解码".into(), 33.)]
+            [("3D".into(), 65.), ("Video decode".into(), 33.)]
         );
         assert_eq!(
             rows,
@@ -239,10 +242,10 @@ mod tests {
     }
     #[test]
     fn unnamed_driver_engine_has_a_visible_label() {
-        assert_eq!(label(&wide("luid_0_phys_0_eng_5_engtype_")), "未分类");
+        assert_eq!(label(&wide("luid_0_phys_0_eng_5_engtype_")), "Unknown");
         assert_eq!(
             label(&wide("luid_0_phys_0_eng_6_engtype_GDI Render")),
-            "GDI 渲染"
+            "GDI render"
         );
     }
     #[test]

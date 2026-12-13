@@ -1,13 +1,34 @@
-Pulse Rust  ·  Windows 11 x64
+Pulse Rust  ·  Windows 11 x64  ·  English / 简体中文
 https://github.com/wang2000star/windows-stats
 
+English
+1. Extract the entire ZIP to a permanent folder. Open Pulse-Rust.exe as a standard user.
+2. Right-click the bar > Language / 语言 > English or 简体中文. English is the default.
+3. Click a metric for details. Scroll to see more and press Esc to close. Right-click for styles,
+   position, metrics, launch at sign-in or exit. Choose Metrics > Graphics to add the GPU.
+4. For CPU temperature, choose Install sensors in the CPU panel or open Pulse.Thermal.msi.
+   Windows asks for administrator approval. The LocalSystem service stops when Pulse exits.
+   Some devices need driver support. Pulse does not install hardware drivers.
+5. Classic network details show TCP and UDP rates for processes in your session with service
+   0.14.0 or newer. If unavailable, Pulse shows TCP connection counts. Test router only
+   checks your local gateway on request. IP and MAC addresses are masked by default.
+   Check adapter and process names before sharing screenshots.
+6. Exit Pulse before replacing files or upgrading the MSI. Preferences are stored in
+   %LOCALAPPDATA%\PulseRust\settings.json. To remove Pulse, turn off launch at sign-in,
+   exit, uninstall Pulse CPU Sensors from Installed apps and remove the extracted folder.
+
+The EXE and MSI are unsigned. Download from GitHub Releases and compare the ZIP's
+SHA-256 with the accompanying .sha256 file using Get-FileHash in PowerShell.
+
+简体中文
+右键监控条，选择 Language / 语言 → 简体中文。默认使用英文，选择会自动保存。
 1. 将 ZIP 完整解压到固定目录。双击 Pulse-Rust.exe，主程序以普通权限运行。
-2. 首次使用 CPU 温度时，点击 CPU 面板的「安装温度服务」，或双击同目录 Pulse.Thermal.msi，确认 Windows 管理员提示。旧版服务仍可测温。升级到 0.14.0 请先退出主程序，再运行新版 MSI。
+2. 首次使用 CPU 温度时，点击 CPU 面板的「安装温度服务」，或双击同目录 Pulse.Thermal.msi，确认 Windows 管理员提示。旧版服务仍可测温。升级服务时请先退出主程序，再运行新版 MSI。
 3. 左键点击任务栏指标展开详情，滚轮上下浏览，Esc 收起。右键可更改样式、位置、显示项目、登录启动或退出。
    在「显示项目」中勾选「图形处理器」，点击 GPU 可查看最忙引擎、显存与进程排名。
    网络详情展开时，新服务按秒统计当前会话进程的 TCP 和 UDP 下载、上传，排除回环。未连接新版服务时显示 TCP 连接数。
 4. 升级前请先右键退出，再替换文件。设置位于 %LOCALAPPDATA%\PulseRust\settings.json。
-5. 卸载前关闭 Pulse 的登录启动并退出程序。通过 Windows「已安装的应用」卸载「Pulse CPU 温度采集」，再移除解压目录。
+5. 卸载前关闭 Pulse 的登录启动并退出程序。通过 Windows「已安装的应用」卸载「Pulse CPU Sensors / CPU 温度采集」，再移除解压目录。
 
 程序和安装包未签名。请通过项目 GitHub Releases 下载，在 PowerShell 中用 Get-FileHash 检查 ZIP 的 SHA-256。
 温度服务使用 LocalSystem 权限，主程序退出后服务会停止。部分硬件需要额外的厂商支持或驱动，本程序不会自动安装驱动。

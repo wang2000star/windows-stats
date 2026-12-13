@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
@@ -22,13 +23,13 @@ pub const HISTORY: usize = 60;
 impl Metric {
     pub fn name(self) -> &'static str {
         [
-            "处理器",
-            "物理内存",
-            "图形处理器",
-            "CPU 温度",
-            "网络",
-            "磁盘",
-            "电池",
+            tr("Processor", "处理器"),
+            tr("Memory", "物理内存"),
+            tr("Graphics", "图形处理器"),
+            tr("CPU temp.", "CPU 温度"),
+            tr("Network", "网络"),
+            tr("Disk", "磁盘"),
+            tr("Battery", "电池"),
         ][self as usize]
     }
     pub fn label(self) -> &'static str {
@@ -98,6 +99,7 @@ pub(crate) struct Appearance {
 pub struct Settings {
     pub(crate) alternate: Option<Appearance>,
     pub theme: Theme,
+    pub language: crate::i18n::Language,
     pub frame: bool,
     pub wallpaper_tint: bool,
     pub dividers: bool,
@@ -119,6 +121,7 @@ impl Default for Settings {
             order: vec![Cpu, Memory, Gpu, Network, Disk],
             style: Style::Stack,
             theme: Theme::System,
+            language: Default::default(),
             wallpaper_tint: true,
             frame: true,
             dividers: true,

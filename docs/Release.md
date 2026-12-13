@@ -1,14 +1,22 @@
-适用于 **Windows 11 x64**。请下载下方文件名以 `win-x64.zip` 结尾的压缩包，完整解压后双击 `Pulse-Rust.exe`。主程序使用普通权限，默认关闭登录启动。
+**Windows 11 x64** · [English guide](https://github.com/wang2000star/windows-stats/blob/v0.15.0/README.md) · [简体中文指南](https://github.com/wang2000star/windows-stats/blob/v0.15.0/README.zh-CN.md)
 
-### GPU 详情
+### What's new in 0.15.0
 
-右键任务栏监控条，选择「显示项目 → 图形处理器」，再点击 GPU。六种任务栏样式都能展开新面板，已有布局和显示项目保持不变。
+- Pulse now opens in **English**. Right-click the bar → **Language / 语言** to switch to Simplified Chinese or back to English. The preference survives restarts and layout resets. Upgrading from a version without this setting also starts in English.
+- Open the classic Network panel to see TCP and UDP speeds for the five busiest process groups in your Windows session. IP and MAC addresses stay hidden until you choose **Show IP/MAC**. If rates are unavailable, Pulse shows TCP counts.
+- The quick start, privacy policy and sensor guide are available in both languages.
 
-- 圆环和历史曲线显示最忙引擎的占用，另列出专用、共享 GPU 内存用量和各类引擎的最高占用。
-- 同名进程按引擎汇总，每个进程组取最忙引擎的占用，最多显示五项。
-- 收起面板后停止读取显存和进程排名。GPU 读数依赖显卡驱动提供的 Windows 性能计数器。
+### Install or upgrade
 
-### 网络详情
+Download **Pulse-Rust-0.15.0-win-x64.zip** below. Compare its SHA-256 with the matching checksum using PowerShell `Get-FileHash`. The EXE and MSI are unsigned. Exit any older copy, extract the entire archive, then open **Pulse-Rust.exe**.
+
+For supported CPU temperature sensors and per-process rates, install **Pulse.Thermal.msi** with administrator approval. Exit Pulse before updating an older service. Version 0.14.0 or newer is required for process rates. The service runs on demand as LocalSystem and stops after Pulse exits. No hardware drivers are installed.
+
+---
+
+### 0.15.0 更新
+
+首次启动默认英文，旧版升级后也会使用英文。右键监控条，选择 **Language / 语言 → 简体中文** 即可切换，无需重启。重启或恢复默认布局都会保留选择。快速指南、隐私政策和温度服务说明现已提供中英文版本。
 
 经典菜单栏的网络面板同时显示各活动物理网卡的实时下载、上传和链路速率，复用任务栏的同一次采样。IPv4 和物理地址默认遮挡，点击「显示地址」可临时查看。切换指标或关闭详情后恢复遮挡。安装新版服务后，按当前会话进程分别显示 TCP 和 UDP 的下载及上传速率。按同名进程合计，显示前五项。收起面板后停止进程流量采集。无有效速率时仍显示 TCP 连接数。
 

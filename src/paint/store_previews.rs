@@ -1,6 +1,7 @@
 //! Offline Store screenshots. Only fixtures and the production GDI renderer are used.
 //! No capture of desktop pixels, process lists, device identifiers or user settings.
 use super::*;
+use crate::i18n::tr;
 use crate::model::{Drive, Performance, Power, Sample};
 use std::{
     os::windows::ffi::OsStrExt,
@@ -100,8 +101,8 @@ fn fixture(m: Metric) -> Details {
                 ("Terminal", "1.3%"),
             ]);
             d.extra = rows(&[
-                ("性能核心", "42.2% · 4.2 GHz"),
-                ("能效核心", "19.6% · 2.9 GHz"),
+                (tr("P-cores", "性能核心"), "42.2% · 4.2 GHz"),
+                (tr("E-cores", "能效核心"), "19.6% · 2.9 GHz"),
             ]);
         }
         Memory => {
@@ -113,9 +114,9 @@ fn fixture(m: Metric) -> Details {
                 ("Music", "312 MB"),
             ]);
             d.extra = rows(&[
-                ("分页文件", "1.2 GB / 16 GB"),
-                ("压缩进程驻留", "326 MB"),
-                ("低内存警报", "否"),
+                (tr("Page file", "分页文件"), "1.2 GB / 16 GB"),
+                (tr("Compression", "压缩进程驻留"), "326 MB"),
+                (tr("Low memory", "低内存警报"), tr("No", "否")),
             ]);
         }
         Gpu => {
@@ -123,9 +124,9 @@ fn fixture(m: Metric) -> Details {
             d.gpu.shared = Some(0.34 * GIB);
             d.gpu.engines = [
                 ("3D", sample(59).gpu.unwrap()),
-                ("视频解码", 18.4),
-                ("复制", 9.6),
-                ("计算", 5.1),
+                (tr("Video decode", "视频解码"), 18.4),
+                (tr("Copy", "复制"), 9.6),
+                (tr("Compute", "计算"), 5.1),
             ]
             .map(|(k, v)| (k.to_owned(), v))
             .to_vec();
@@ -149,8 +150,8 @@ fn fixture(m: Metric) -> Details {
                 speeds.rows.push((name.into(), [down * a, up * b]));
             }
             d.network = Some(details::NetworkDetails {
-                status: "在线",
-                connections: "38 条".into(),
+                status: tr("Online", "在线"),
+                connections: tr("38", "38 条").into(),
                 speeds: Some(speeds),
                 ..Default::default()
             });
@@ -160,11 +161,11 @@ fn fixture(m: Metric) -> Details {
                 value(Network, Some(up), false)
             );
             d.extra = rows(&[
-                ("接口", "Wi-Fi"),
-                ("实时 ↓ / ↑", &rate),
-                ("链路 ↓ / ↑", "1.2 Gbps / 1.2 Gbps"),
-                ("本机 IPv4", ""),
-                ("物理地址", ""),
+                (tr("Adapter", "接口"), "Wi-Fi"),
+                (tr("Live ↓ / ↑", "实时 ↓ / ↑"), &rate),
+                (tr("Link ↓ / ↑", "链路 ↓ / ↑"), "1.2 Gbps / 1.2 Gbps"),
+                (crate::details::IP_KEY, ""),
+                (crate::details::MAC_KEY, ""),
             ]);
         }
         _ => unreachable!(),
@@ -203,7 +204,19 @@ fn backdrop(pixels: &mut [u32], left: i32, top: i32, width: i32, height: i32) {
 #[ignore = "generate Store artwork with synthetic data"]
 fn render_store_previews() {
     let _session = crate::chart::GraphicsSession::start().unwrap();
-    let dir = std::path::Path::new("target/store-previews");
+    for (language, dir) in [
+        (
+            crate::i18n::Language::English,
+            "target/store-previews/en-US",
+        ),
+        (crate::i18n::Language::Chinese, "target/store-previews"),
+    ] {
+        language.activate();
+        render_language(std::path::Path::new(dir));
+    }
+}
+
+fn render_language(dir: &std::path::Path) {
     std::fs::create_dir_all(dir).unwrap();
     let mut history = History::default();
     for i in 0..60 {

@@ -1,7 +1,9 @@
 //! Win32 dispatch. The window procedure only paints or queues actions. Modal menus and
 //! window positioning run outside dispatch so synchronous Win32 callbacks are safe.
+use crate::i18n::tr;
 use crate::{
     details::{self, Details},
+    i18n::Language,
     integration,
     model::*,
     paint::{self, View, px},
@@ -485,10 +487,13 @@ impl Windows {
                     prefs.order.swap(i, j);
                 }
             }
+            33 => prefs.language = Language::English,
+            34 => prefs.language = Language::Chinese,
             40 => {
                 let keep_temp = prefs.order.contains(&Metric::Temperature);
                 prefs = Settings {
                     auto_temperature: prefs.auto_temperature,
+                    language: prefs.language,
                     ..Settings::default()
                 };
                 if keep_temp {
@@ -523,12 +528,22 @@ impl Windows {
         if state(|s| s.settings.wallpaper_tint != prefs.wallpaper_tint) {
             crate::material::schedule(prefs.wallpaper_tint);
         }
+        if prefs.language != Language::current() {
+            prefs.language.activate();
+            unsafe {
+                SetWindowTextW(self.card, wide(detail_title()).as_ptr());
+            }
+        }
         crate::sensors::configure(&prefs);
         if prefs.save(&data_dir().join("settings.json")).is_err() {
             unsafe {
                 MessageBoxW(
                     self.bar,
-                    w!("无法保存布局，本次更改仅对当前会话有效。"),
+                    wide(tr(
+                        "Could not save settings. Changes will apply only to this session.",
+                        "无法保存布局，本次更改仅对当前会话有效。",
+                    ))
+                    .as_ptr(),
                     crate::APP_TITLE,
                     MB_OK,
                 );
@@ -550,7 +565,7 @@ impl Windows {
                         if s.drag.is_none() {
                             s.settings.sync_temperature(reading.temp.is_some());
                         }
-                        if s.selected == info.metric {
+                        if s.selected == info.metric && info.language == s.settings.language {
                             s.details = info;
                             s.scroll_by(0);
                         }
@@ -765,68 +780,162 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
             AppendMenuW(menu, MF_POPUP, item as usize, wide(title).as_ptr());
             item
         };
-        let style = submenu("任务栏样式");
-        add(style, 19, "经典菜单栏", p.style == Style::Classic, true);
-        add(style, 15, "双排图标", p.style == Style::Stack, true);
-        add(style, 6, "单行图标", p.style == Style::Strip, true);
-        for (i, name) in ["极简", "紧凑", "带趋势图"].iter().enumerate() {
+        let style = submenu(tr("Taskbar style", "任务栏样式"));
+        add(
+            style,
+            19,
+            tr("Classic menu bar", "经典菜单栏"),
+            p.style == Style::Classic,
+            true,
+        );
+        add(
+            style,
+            15,
+            tr("Two rows", "双排图标"),
+            p.style == Style::Stack,
+            true,
+        );
+        add(
+            style,
+            6,
+            tr("Single row", "单行图标"),
+            p.style == Style::Strip,
+            true,
+        );
+        for (i, name) in [
+            tr("Minimal", "极简"),
+            tr("Compact", "紧凑"),
+            tr("Trends", "带趋势图"),
+        ]
+        .iter()
+        .enumerate()
+        {
             add(style, i + 1, name, p.style as usize == i, true);
         }
-        add(style, 4, "单色显示", p.mono, true);
-        add(style, 5, "展开后悬停切换", p.glide, true);
-        let theme = submenu("外观");
-        for (i, name) in ["跟随系统", "浅色", "深色"].iter().enumerate() {
+        add(style, 4, tr("Monochrome", "单色显示"), p.mono, true);
+        add(
+            style,
+            5,
+            tr("Switch panels on hover", "展开后悬停切换"),
+            p.glide,
+            true,
+        );
+        let theme = submenu(tr("Appearance", "外观"));
+        for (i, name) in [
+            tr("System", "跟随系统"),
+            tr("Light", "浅色"),
+            tr("Dark", "深色"),
+        ]
+        .iter()
+        .enumerate()
+        {
             add(theme, 7 + i, name, p.theme as usize == i, true);
         }
         AppendMenuW(theme, MF_SEPARATOR, 0, null());
-        add(theme, 16, "圆角边框", p.frame, true);
-        add(theme, 17, "列间分隔线", p.dividers, true);
-        add(theme, 18, "行间分隔线", p.row_dividers, true);
-        add(theme, 32, "面板跟随壁纸取色", p.wallpaper_tint, true);
-        let dock = submenu("停靠位置");
-        for (i, name) in ["任务栏左端", "左侧空白区居中", "靠近开始按钮", "顶部悬浮"]
-            .iter()
-            .enumerate()
+        add(theme, 16, tr("Rounded border", "圆角边框"), p.frame, true);
+        add(
+            theme,
+            17,
+            tr("Column dividers", "列间分隔线"),
+            p.dividers,
+            true,
+        );
+        add(
+            theme,
+            18,
+            tr("Row dividers", "行间分隔线"),
+            p.row_dividers,
+            true,
+        );
+        add(
+            theme,
+            32,
+            tr("Tint panels from wallpaper", "面板跟随壁纸取色"),
+            p.wallpaper_tint,
+            true,
+        );
+        let language = submenu("Language / 语言");
+        add(
+            language,
+            33,
+            "English",
+            p.language == Language::English,
+            true,
+        );
+        add(
+            language,
+            34,
+            "简体中文",
+            p.language == Language::Chinese,
+            true,
+        );
+        let dock = submenu(tr("Position", "停靠位置"));
+        for (i, name) in [
+            tr("Left edge", "任务栏左端"),
+            tr("Center in left space", "左侧空白区居中"),
+            tr("Near Start", "靠近开始按钮"),
+            tr("Float at top", "顶部悬浮"),
+        ]
+        .iter()
+        .enumerate()
         {
             add(dock, i + 10, name, p.dock as usize == i, true);
         }
         if p.position.is_some() {
-            add(dock, 14, "上次拖动位置", p.dock == Dock::Free, true);
+            add(
+                dock,
+                14,
+                tr("Last custom position", "上次拖动位置"),
+                p.dock == Dock::Free,
+                true,
+            );
         }
         AppendMenuW(dock, MF_SEPARATOR, 0, null());
-        add(dock, 0, "Ctrl + 左键拖动定位", false, false);
-        let items = submenu("显示项目");
+        add(
+            dock,
+            0,
+            tr("Ctrl + drag to move", "Ctrl + 左键拖动定位"),
+            false,
+            false,
+        );
+        let items = submenu(tr("Metrics", "显示项目"));
         for (i, m) in ALL.iter().enumerate() {
             let shown = p.order.contains(m);
             let label = if *m == Metric::Temperature {
-                "CPU 温度（独立一栏）"
+                tr("CPU temperature (separate column)", "CPU 温度（独立一栏）")
             } else {
                 m.name()
             };
             add(items, i + 20, label, shown, !shown || p.order.len() > 1);
         }
         if let Some(i) = index {
-            let moves = submenu(&format!("移动「{}」", p.order[i].name()));
-            add(moves, 30, "左移一位", false, i > 0);
-            add(moves, 31, "右移一位", false, i + 1 < p.order.len());
+            let moves = submenu(&tr_format!("Move “{}”", "移动「{}」", p.order[i].name()));
+            add(moves, 30, tr("Move left", "左移一位"), false, i > 0);
+            add(
+                moves,
+                31,
+                tr("Move right", "右移一位"),
+                false,
+                i + 1 < p.order.len(),
+            );
         }
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        let thermal = submenu("CPU 温度");
+        let thermal = submenu(tr("CPU temperature", "CPU 温度"));
         let live = state(|s| s.history.latest().temp.is_some());
         let label = if live {
-            "CPU 封装温度已连接"
+            tr("CPU sensor connected", "CPU 封装温度已连接")
         } else if !cfg!(feature = "store")
             && crate::thermal::status() == crate::thermal::Status::Missing
         {
-            "安装温度服务…"
+            tr("Install sensor service…", "安装温度服务…")
         } else {
-            "重新连接温度服务"
+            tr("Reconnect sensor service", "重新连接温度服务")
         };
         add(thermal, 51, label, false, !live);
         add(
             thermal,
             53,
-            "有读数时自动增加独立一栏",
+            tr("Add a column when available", "有读数时自动增加独立一栏"),
             p.auto_temperature,
             true,
         );
@@ -834,20 +943,20 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
             add(
                 menu,
                 50,
-                "登录时启动 Pulse",
+                tr("Start Pulse at sign-in", "登录时启动 Pulse"),
                 integration::login_enabled().unwrap_or(false),
                 true,
             );
         }
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        add(menu, 40, "恢复默认布局", false, true);
+        add(menu, 40, tr("Reset layout", "恢复默认布局"), false, true);
         add(
             menu,
             41,
             if cfg!(feature = "store") {
-                "退出 Pulse Metrics"
+                tr("Exit Pulse Metrics", "退出 Pulse Metrics")
             } else {
-                "退出 Pulse Rust"
+                tr("Exit Pulse Rust", "退出 Pulse Rust")
             },
             false,
             true,
@@ -903,6 +1012,14 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         _ => unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
     }
 }
+fn detail_title() -> &'static str {
+    if cfg!(feature = "store") {
+        tr("Pulse Metrics · Details", "Pulse Metrics · 详情")
+    } else {
+        tr("Pulse Rust · Details", "Pulse Rust · 详情")
+    }
+}
+
 pub fn run() {
     // SAFETY: all window handles and the message queue are owned by this thread.
     unsafe {
@@ -917,6 +1034,7 @@ pub fn run() {
         if !path.exists() {
             settings.choose_style(Style::Classic, crate::sensors::has_battery());
         }
+        settings.language.activate();
         crate::sensors::configure(&settings);
         crate::material::schedule(settings.wallpaper_tint);
         if std::env::args().any(|arg| arg == "--top") {
@@ -969,14 +1087,7 @@ pub fn run() {
             )
         };
         let bar = make(crate::APP_TITLE, null_mut());
-        let card = make(
-            if cfg!(feature = "store") {
-                w!("Pulse Metrics · 详情")
-            } else {
-                w!("Pulse Rust · 详情")
-            },
-            bar,
-        );
+        let card = make(wide(detail_title()).as_ptr(), bar);
         if bar.is_null() || card.is_null() {
             return;
         }
@@ -993,6 +1104,11 @@ pub fn run() {
                 let start = std::time::Instant::now();
                 crate::material::refresh();
                 let mut panel = Details::current();
+                if panel.language != Language::current() {
+                    panel.language.activate();
+                    // Disk and battery rows include translated labels.
+                    reader = details::Reader::default();
+                }
                 let sample = sensors.sample(&mut panel);
                 if tx.try_send((sample, reader.read(&sample, panel))).is_ok()
                     && PostMessageW(dest as HWND, SAMPLE, 0, 0) == 0

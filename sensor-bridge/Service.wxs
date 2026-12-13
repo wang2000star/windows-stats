@@ -1,8 +1,8 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Pulse CPU 温度采集" Language="2052" Codepage="65001" Manufacturer="Pulse Rust"
+  <Package Name="Pulse CPU Sensors / CPU 温度采集" Language="2052" Codepage="65001" Manufacturer="Pulse Rust"
            Version="$(var.Version)" UpgradeCode="167D719A-45CA-45FF-8182-A90596686D87"
            Scope="perMachine" InstallerVersion="500">
-    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装更新的温度采集组件。" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer sensor service is already installed. / 已安装更新的温度采集组件。" />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="ROOTDIR" Name="Pulse Rust">
@@ -15,8 +15,8 @@
     <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
       <Component Id="Service" Guid="B717AE06-FB8D-471E-8571-177E002141C1" Bitness="always64">
         <File Id="ServiceExe" Source="$(var.Payload)\Pulse.Thermal.exe" KeyPath="yes"/>
-        <ServiceInstall Id="Thermal" Name="PulseRustThermal" DisplayName="Pulse CPU 温度采集"
-                        Description="读取 CPU 封装温度，网络面板展开时汇总本会话进程网速。客户端断开后停止。"
+        <ServiceInstall Id="Thermal" Name="PulseRustThermal" DisplayName="Pulse CPU Sensors / CPU 温度采集"
+                        Description="Reports CPU temperature and, while Network is open, process traffic. Stops on disconnect. / 读取 CPU 封装温度，网络面板展开时汇总本会话进程网速。客户端断开后停止。"
                         Type="ownProcess" Start="demand" ErrorControl="normal"
                         Account="LocalSystem" Arguments="--service" Vital="yes">
           <PermissionEx Id="LocalReaders" Sddl="D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;LCRP;;;IU)" />

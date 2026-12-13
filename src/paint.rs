@@ -1,4 +1,5 @@
 //! GDI back buffer. All drawing and GDI object lifetimes are confined to the UI thread.
+use crate::i18n::tr;
 use crate::model::{History, Layout, Metric, Metric::*, Settings, Style, value};
 use crate::{
     details::{self, Details},
@@ -445,7 +446,7 @@ impl Canvas {
         let temp = s
             .temp
             .filter(|_| m == Cpu)
-            .map(|t| format!("封装 {t:.0}°C"));
+            .map(|t| tr_format!("Pkg {t:.0}°C", "封装 {t:.0}°C"));
         self.text(
             [166, 12, 84, 24],
             if cursor.is_some() {
@@ -453,9 +454,9 @@ impl Canvas {
             } else if let Some(label) = &temp {
                 label
             } else if a.is_none() && b.is_none() {
-                "等待采样"
+                tr("Waiting", "等待采样")
             } else {
-                "●  实时"
+                tr("●  Live", "●  实时")
             },
             1,
             if cursor.is_some() { self.dim } else { c },
@@ -467,9 +468,9 @@ impl Canvas {
         self.icon(Icon::Pin, 270, 15, 18, if v.pinned { c } else { self.dim });
         self.icon(Icon::Close, 299, 14, 20, self.dim);
         let labels = if m == Network {
-            ["下载", "上传"]
+            [tr("Download", "下载"), tr("Upload", "上传")]
         } else {
-            ["读取", "写入"]
+            [tr("Read", "读取"), tr("Write", "写入")]
         };
         if m.pair() {
             for (x, i, n, color) in [(18, 0, a, c), (174, 1, b, alt)] {
@@ -489,14 +490,14 @@ impl Canvas {
                     primary.iter().flatten().sum::<f64>() / primary.iter().flatten().count() as f64;
                 self.text(
                     [180, 47, 138, 21],
-                    &format!("平均   {}", value(m, Some(avg), false)),
+                    &tr_format!("Avg   {}", "平均   {}", value(m, Some(avg), false)),
                     1,
                     self.dim,
                     DT_RIGHT,
                 );
                 self.text(
                     [180, 70, 138, 21],
-                    &format!("峰值   {}", value(m, high, false)),
+                    &tr_format!("Peak   {}", "峰值   {}", value(m, high, false)),
                     1,
                     c,
                     DT_RIGHT,
@@ -510,11 +511,11 @@ impl Canvas {
             self.dim,
             DT_LEFT,
         );
-        let duration = format!("最近 {} 次采样", primary.len());
+        let duration = tr_format!("Last {} samples", "最近 {} 次采样", primary.len());
         self.text(
             [158, 99, 160, 20],
             if cursor.is_some() {
-                "回看中"
+                tr("History", "回看中")
             } else {
                 &duration
             },
@@ -536,7 +537,13 @@ impl Canvas {
             self.line_chart([18, 124, 300, 84], &secondary, slots, scale, alt, cursor);
         }
         if a.is_none() && b.is_none() {
-            self.text([18, 148, 300, 30], "暂无读数", 1, self.dim, DT_CENTER);
+            self.text(
+                [18, 148, 300, 30],
+                tr("No readings", "暂无读数"),
+                1,
+                self.dim,
+                DT_CENTER,
+            );
         }
         if let Some(first) = v.history.0.front() {
             let label = |s: &crate::model::Sample| {
@@ -561,15 +568,15 @@ impl Canvas {
                     .map(usize::from)
                     .unwrap_or(n);
                 let label = if count > 32 {
-                    format!("逻辑处理器 · {n} 组")
+                    tr_format!("Logical CPUs · {n} groups", "逻辑处理器 · {n} 组")
                 } else {
-                    format!("逻辑处理器 · {n}")
+                    tr_format!("Logical CPUs · {n}", "逻辑处理器 · {n}")
                 };
                 self.text([18, 238, 184, 22], &label, 1, self.dim, DT_LEFT);
                 let peak = s.cores[..n].iter().max().copied().unwrap_or_default();
                 self.text(
                     [202, 238, 116, 22],
-                    &format!("最高 {peak}%"),
+                    &tr_format!("Peak {peak}%", "最高 {peak}%"),
                     1,
                     self.ink,
                     DT_RIGHT,
@@ -588,14 +595,14 @@ impl Canvas {
                 let [free, total] = s.memory_gib;
                 self.text(
                     [18, 240, 165, 25],
-                    &format!("已用  {:.2} GiB", total - free),
+                    &tr_format!("Used  {:.2} GiB", "已用  {:.2} GiB", total - free),
                     1,
                     self.ink,
                     DT_LEFT,
                 );
                 self.text(
                     [180, 240, 138, 25],
-                    &format!("可用  {free:.2} GiB"),
+                    &tr_format!("Free  {free:.2} GiB", "可用  {free:.2} GiB"),
                     1,
                     self.dim,
                     DT_RIGHT,
@@ -611,7 +618,7 @@ impl Canvas {
                 for (x, i, num) in [(18, 0, high), (174, 1, other)] {
                     self.text(
                         [x, 240, 145, 21],
-                        &format!("{}峰值", labels[i]),
+                        &tr_format!("{} peak", "{}峰值", labels[i]),
                         1,
                         self.dim,
                         DT_LEFT,
@@ -627,16 +634,20 @@ impl Canvas {
             }
             _ => {
                 let info = match m {
-                    Gpu => "最忙的 GPU 引擎",
-                    Temperature if a.is_some() => "CPU 封装温度",
-                    Temperature => "右键状态条查看 CPU 温度连接",
-                    _ => "正在采集数据…",
+                    Gpu => tr("Busiest GPU engine", "最忙的 GPU 引擎"),
+                    Temperature if a.is_some() => tr("CPU package", "CPU 封装温度"),
+                    Temperature => tr(
+                        "Right-click the bar for sensor status",
+                        "右键状态条查看 CPU 温度连接",
+                    ),
+                    _ => tr("Collecting data…", "正在采集数据…"),
                 };
                 self.text([18, 240, 300, 24], info, 1, self.dim, DT_LEFT);
                 if let Some(low) = primary.iter().flatten().copied().reduce(f64::min) {
                     self.text(
                         [18, 265, 300, 28],
-                        &format!(
+                        &tr_format!(
+                            "Min {}   –   Max {}",
                             "最低 {}   –   最高 {}",
                             value(m, Some(low), false),
                             value(m, high, false)
@@ -651,8 +662,8 @@ impl Canvas {
         if m == Network {
             self.pill([14, 298, 308, 62], 10, self.soft(c));
             for (x, label, n) in [
-                (25, "本次接收", s.traffic[0]),
-                (180, "本次发送", s.traffic[1]),
+                (25, tr("Received", "本次接收"), s.traffic[0]),
+                (180, tr("Sent", "本次发送"), s.traffic[1]),
             ] {
                 self.text([x, 305, 135, 20], label, 1, self.dim, DT_LEFT);
                 self.text([x, 325, 135, 26], &details::size(n), 2, self.ink, DT_LEFT);
@@ -660,9 +671,9 @@ impl Canvas {
         }
         if matches!(m, Cpu | Memory | Disk) {
             let label = match m {
-                Cpu => "进程 · CPU 占用",
-                Memory => "进程 · 专用工作集",
-                _ => "固定磁盘 · 可用 / 总量",
+                Cpu => tr("Processes · CPU usage", "进程 · CPU 占用"),
+                Memory => tr("Processes · Private working set", "进程 · 专用工作集"),
+                _ => tr("Fixed drives · Free / total", "固定磁盘 · 可用 / 总量"),
             };
             self.pill(
                 [14, 305, 308, 113],
@@ -674,9 +685,12 @@ impl Canvas {
                 self.text(
                     [26, 350, 280, 30],
                     if cursor.is_some() {
-                        "移出图表可查看当前明细"
+                        tr(
+                            "Move off the chart for live details",
+                            "移出图表可查看当前明细",
+                        )
                     } else {
-                        "正在获取当前明细…"
+                        tr("Loading live details…", "正在获取当前明细…")
                     },
                     1,
                     self.dim,

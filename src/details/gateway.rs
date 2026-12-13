@@ -1,5 +1,6 @@
 //! A bounded, user-started measurement of the local router. No public target,
 //! persisted IP address or periodic probe when the network panel is closed.
+use crate::i18n::tr;
 use std::{
     net::Ipv4Addr,
     ptr::{null, null_mut},
@@ -51,11 +52,11 @@ impl Report {
     }
     pub fn action(self) -> String {
         if self.running {
-            format!("停止  {}/{}", self.sent, COUNT)
+            tr_format!("Stop  {}/{}", "停止  {}/{}", self.sent, COUNT)
         } else if self.sent > 0 || self.error.is_some() {
-            "重新测试".into()
+            tr("Retest", "重新测试").into()
         } else {
-            "测试网关".into()
+            tr("Test router", "测试网关").into()
         }
     }
 }
@@ -73,7 +74,9 @@ impl Probe {
         }
         self.0.lock().unwrap().running = true;
         let weak = Arc::downgrade(&self.0);
+        let language = crate::i18n::Language::current();
         thread::spawn(move || {
+            language.activate();
             let mut target = None;
             for _ in 0..COUNT {
                 let start = Instant::now();
@@ -81,8 +84,13 @@ impl Probe {
                     return;
                 }
                 let result = match router() {
-                    None => Err("无可测的本地 IPv4 网关"),
-                    Some(ip) if target.is_some_and(|old| old != ip) => Err("网关已切换，请重试"),
+                    None => Err(tr(
+                        "No local IPv4 gateway available",
+                        "无可测的本地 IPv4 网关",
+                    )),
+                    Some(ip) if target.is_some_and(|old| old != ip) => {
+                        Err(tr("Gateway changed. Try again.", "网关已切换，请重试"))
+                    }
                     Some(ip) => {
                         target = Some(ip);
                         if weak.strong_count() == 0 {
@@ -179,7 +187,7 @@ fn echo(ip: u32) -> Result<Option<u32>, &'static str> {
     unsafe {
         let handle = IcmpCreateFile();
         if handle == INVALID_HANDLE_VALUE || handle.is_null() {
-            return Err("无法启动网关测试");
+            return Err(tr("Could not start gateway test", "无法启动网关测试"));
         }
         let replies = IcmpSendEcho2(
             handle,
@@ -200,7 +208,10 @@ fn echo(ip: u32) -> Result<Option<u32>, &'static str> {
             return if err == IP_REQ_TIMED_OUT {
                 Ok(None)
             } else {
-                Err("网关不可达或禁止测试")
+                Err(tr(
+                    "Gateway unreachable or ICMP blocked",
+                    "网关不可达或禁止测试",
+                ))
             };
         }
         let reply = &*buffer.as_ptr().cast::<ICMP_ECHO_REPLY>();
