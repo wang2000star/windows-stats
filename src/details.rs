@@ -67,6 +67,8 @@ use crate::{
     hardware::{self, Rows},
     model::Sample,
 };
+#[cfg(test)]
+pub(crate) use {network::Network as NetworkDetails, traffic::Report as TrafficReport};
 #[derive(Default, Clone)]
 pub struct Details {
     pub gpu: gpu::Summary,

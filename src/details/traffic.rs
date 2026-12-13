@@ -14,7 +14,7 @@ const MAX_ROWS: usize = 64;
 const SIZE: usize = HEADER + MAX_ROWS * ROW;
 const TTL: u64 = 3500;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Report {
     tick: u64,
     pub rows: Vec<(String, [f64; 2])>,

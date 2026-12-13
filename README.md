@@ -99,4 +99,4 @@ cargo run --locked
 
 ## Microsoft Store 开发版
 
-商店版名为 Pulse Metrics。[MSIX 构建和验证说明](docs/Store.md)包含独立服务配置、测试方法和待核实的商店权限。
+商店版名为 Pulse Metrics。[MSIX 构建和验证说明](docs/Store.md)包含独立服务配置、测试方法和待核实的商店权限。有关本地数据处理和删除方式，请参阅[隐私政策](PRIVACY.md)。

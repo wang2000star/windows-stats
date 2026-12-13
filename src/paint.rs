@@ -15,6 +15,8 @@ use windows_sys::{
 
 pub const FRAME_RADIUS: i32 = 14;
 mod classic;
+#[cfg(test)]
+mod store_previews;
 pub use classic::{
     CLASSIC_CHART_Y, addresses_hit, classic_height, content_height, gateway_hit, temperature_hit,
 };
