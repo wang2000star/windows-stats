@@ -5,17 +5,19 @@ from pathlib import Path
 from shutil import copyfile
 import argparse
 import re
+import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 BASE = 'https://wfz521.com/pulse/'
 REPO = 'https://github.com/wang2000star/windows-stats'
-VERSION = '0.15.0'
-DIGEST = 'fd2f8cd08c1848c7c76e84806b8c756cb5aaaf4bf7eb7d62d1187ea27aa9735e'
+VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text(encoding='utf-8'))['package']['version']
+if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', VERSION):
+    raise ValueError('Only stable x.y.z versions can be published')
 ASSET = f'Pulse-Rust-{VERSION}-win-x64.zip'
 DOWNLOAD = f'download/v{VERSION}/{ASSET}'
 RELEASE = f'{REPO}/releases/download/v{VERSION}/{ASSET}'
-OUT = ROOT / 'target' / 'pulse-site'
+OUT = ROOT / 'target' / 'pulse-site' / f'v{VERSION}'
 
 
 def policy(zh):
@@ -59,7 +61,7 @@ def icon(name):
     return f'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="{paths[name]}"/></svg>'
 
 
-def render(zh, privacy=False):
+def render(zh, digest, size, privacy=False):
     def t(en, cn):
         return cn if zh else en
 
@@ -109,7 +111,7 @@ def render(zh, privacy=False):
               <a class="primary" href="{prefix}{DOWNLOAD}" download>{icon('download')}{t('Download for Windows', '本站下载 Windows 版')}</a>
               <a class="secondary" href="{RELEASE}">{t('GitHub mirror', 'GitHub 下载')}{icon('arrow')}</a>
             </div>
-            <p class="fine">{t('Free', '免费')} · ZIP · 3.1 MiB · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
+            <p class="fine">{t('Free', '免费')} · ZIP · {size:.1f} MiB · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
           </div>
           <figure aria-label="{t('Panel previews', '面板预览')}">
             <a id="preview" class="preview" href="{image}01-CPU.png" aria-label="{t('Enlarge screenshot', '放大查看截图')}">
@@ -130,7 +132,7 @@ def render(zh, privacy=False):
           </ol>
           <details><summary>{t('How do I verify the download?', '如何校验下载的文件？')}</summary>
             <p>{t('Run this in PowerShell in your download folder and compare the result with the hash below.', '在下载目录打开 PowerShell，执行命令后与下方校验值对比。')}</p>
-            <pre>Get-FileHash .\\{ASSET} -Algorithm SHA256</pre><code>{DIGEST}</code>
+            <pre>Get-FileHash .\\{ASSET} -Algorithm SHA256</pre><code>{digest}</code>
           </details>
           <details><summary>{t('How do I switch languages or upgrade?', '如何切换语言或更新版本？')}</summary>
             <p>{t('Choose Language / 语言 on the right-click menu. English is the default. Pulse remembers your choice. To update, exit Pulse before replacing files or upgrading the service.', '右键菜单中的「Language / 语言」可在英文和简体中文之间切换，默认英文并记住你的选择。升级程序或服务前请先右键退出 Pulse。')}</p>
@@ -178,7 +180,9 @@ def render(zh, privacy=False):
 
 
 def build(archive):
-    if sha256(archive.read_bytes()).hexdigest() != DIGEST:
+    from release_check import latest_release
+    digest, checksum = latest_release(VERSION, ASSET)
+    if sha256(archive.read_bytes()).hexdigest() != digest:
         raise SystemExit('Expected the published GitHub ZIP, not a local rebuild.')
     root = OUT / 'assets'
     root.mkdir(parents=True, exist_ok=True)
@@ -192,10 +196,10 @@ def build(archive):
     binary = OUT / DOWNLOAD
     binary.parent.mkdir(parents=True, exist_ok=True)
     copyfile(archive, binary)
-    binary.with_suffix('.zip.sha256').write_bytes(f'{DIGEST}  {ASSET}\n'.encode('ascii'))
+    binary.with_suffix('.zip.sha256').write_bytes(checksum)
     for zh in (False, True):
-        render(zh)
-        render(zh, privacy=True)
+        for privacy in (False, True):
+            render(zh, digest, binary.stat().st_size / 1048576, privacy)
     print(OUT)
 
 

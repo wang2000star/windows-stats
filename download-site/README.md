@@ -2,13 +2,29 @@
 
 [English](https://wfz521.com/pulse/) · [简体中文](https://wfz521.com/pulse/zh-CN/)
 
-Build the static site with Python 3.11 or later. No extra packages are required.
-Download the ZIP from the matching [GitHub release](https://github.com/wang2000star/windows-stats/releases) and use it as input.
+## Release checklist
+
+Use Python 3.11+ and PowerShell 7 on the release PC. Run the commands from the repository root. The final checks also use the authenticated Workbench CLI and Python 3 on the web server.
+
+1. Use the version in `Cargo.toml` for the GitHub tag `vX.Y.Z` and the [Store build](../docs/Store.build.en.md) `X.Y.Z.0`. Put the MSIX under `发布/Store/`. In Partner Center check the package version, both listings and the certification status. Record submission and public availability separately.
+2. Save the ZIP and its checksum from the [latest stable GitHub release](https://github.com/wang2000star/windows-stats/releases/latest) in `发布/`. Exit Pulse before updating `发布/Pulse-Rust/` from the verified ZIP. Update the installed sensor service and restart Pulse.
+3. Build the bilingual site. The builder checks the latest GitHub tag, both asset digests and the local ZIP. It calculates the displayed size from the file.
 
 ~~~powershell
-python download-site/build.py target/Pulse-Rust-0.15.0-win-x64.zip
+$version = (Select-String Cargo.toml -Pattern '^version = "([0-9.]+)"').Matches[0].Groups[1].Value
+python -B download-site/build.py "发布/Pulse-Rust-$version-win-x64.zip"
 ~~~
 
-The build verifies the published ZIP against the SHA-256 in `build.py`. It reads the two privacy policies and eight preview images from this repository. Only the generated files under `target/pulse-site/` belong on the web server. Serve that folder under `/pulse/` with directory indexes enabled and UTF-8 HTML.
+4. Publish only the contents of `target/pulse-site/vX.Y.Z/` under `/pulse/`. Stage assets and versioned downloads first, then switch the HTML pages. Serve UTF-8 HTML with directory indexes enabled. A Git push alone does not update the website.
+5. Preview and then apply retention. Set `PULSE_INSTANCE` to the Workbench instance ID for the website. Use a single deployment at a time.
 
-For a new release, update `VERSION`, the verified release `DIGEST` and the displayed size in `build.py`. Check the installation instructions and privacy policies, then rebuild. Stage the new assets and versioned download before updating the HTML. Keep previous versioned URLs available. Compare the public ZIP with the GitHub checksum after deployment. A push to GitHub does not update the server.
+~~~powershell
+python -B download-site/verify.py --instance $env:PULSE_INSTANCE
+python -B download-site/verify.py --instance $env:PULSE_INSTANCE --apply
+~~~
+
+Both commands compare the local portable files, local MSIX metadata, GitHub release, both public landing pages, public ZIP and checksum, and the files on the origin. Check the live Store status in Partner Center separately.
+
+Keep only the current stable download on the web server. The apply step removes older Pulse ZIPs and their checksums under the site's `download/vX.Y.Z/` directories. It skips newer versions, links and mixed directories. Review any skipped paths. GitHub retains earlier releases for rollback. Share the landing page for a durable download link.
+
+Run offline tests with `python -B -m unittest discover -s download-site -v`.

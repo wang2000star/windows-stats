@@ -2,7 +2,7 @@
 
 [English](Store.build.en.md) · **简体中文**
 
-面向 Windows 11 x64，使用原有 Rust 桌面程序和 Native AOT 采集服务。在合作伙伴中心选择 MSIX 或 PWA 应用。首次上传的 0.14.0.0 包已通过上传验证，三项受限能力需要批准。该版本已于 2026 年 12 月 13 日提交认证。
+面向 Windows 11 x64，使用 Rust 桌面程序和 Native AOT 采集服务。在合作伙伴中心选择 MSIX 或 PWA 应用。首次提交的 0.14.0.0 已撤回，双语 0.15.0.0 已通过上传验证并重新送审。三项受限能力仍需微软批准。后续发版按[版本核对与官网清理步骤](../download-site/README.md)同步。
 
 从 0.15.0.0 起，MSIX 声明 en-US 和 zh-CN 两种语言。商店文案见 [English](Store.en-US.md) 和 [简体中文](Store.zh-CN.md)。使用 `cargo test --locked render_store_previews -- --ignored` 生成示例图，英文输出到 `target/store-previews/en-US`，中文输出到 `target/store-previews`，确认后分别更新 `docs/images/en-US` 和 `docs/images/zh-CN`。
 
@@ -33,7 +33,7 @@
 仅在已审查、可信的本地源码和构建上测试。先确认本机没有安装商店版。以普通用户从项目根目录运行 PowerShell 7，按 Windows 提示确认一次管理员权限。
 
 ~~~powershell
-.\scripts\test-store.ps1 -Package '.\发布\Store\PulseMetrics-0.14.0.0-x64.msix'
+.\scripts\test-store.ps1 -Package '.\发布\Store\PulseMetrics-0.15.0.0-x64.msix'
 ~~~
 
 测试使用单独的 MSIX 副本和限时开发证书。签名后删除私钥。部署进程临时信任该证书，安装后由普通用户验证启动、退出、测温和进程网速。测试会短暂关闭本项目发布目录下的便携版主程序，结束时卸载测试包、移除临时信任并恢复便携版。若测试期间系统意外中断，请核对已安装的应用及本机 TrustedPeople 中对应的测试证书指纹。

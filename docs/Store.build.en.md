@@ -2,7 +2,7 @@
 
 **English** · [简体中文](Store.md) · [Readme](../README.md)
 
-The 0.14.0.0 package was submitted for certification on December 13, 2026. Starting with 0.15.0.0, the manifest declares en-US and zh-CN. Both languages are built into the desktop client. Package validation does not grant permission for restricted capabilities.
+We withdrew 0.14.0.0 and submitted the bilingual 0.15.0.0 package for certification. Both en-US and zh-CN have complete Store listings. The three restricted capabilities still require Microsoft approval. Follow the [release checks and website cleanup steps](../download-site/README.md) for each release.
 
 ## Packaging
 
