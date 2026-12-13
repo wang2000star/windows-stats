@@ -1,24 +1,24 @@
-**Windows 11 x64** · [English guide](https://github.com/wang2000star/windows-stats/blob/v0.15.0/README.md) · [简体中文指南](https://github.com/wang2000star/windows-stats/blob/v0.15.0/README.zh-CN.md)
+**Windows 11 x64** · [English guide](https://github.com/wang2000star/windows-stats/blob/v0.15.1/README.md) · [简体中文指南](https://github.com/wang2000star/windows-stats/blob/v0.15.1/README.zh-CN.md)
 
-### What's new in 0.15.0
+### What's new in 0.15.1
 
-- Pulse now opens in **English**. Right-click the bar → **Language / 语言** to switch to Simplified Chinese or back to English. The preference survives restarts and layout resets. Upgrading from a version without this setting also starts in English.
-- Open the classic Network panel to see TCP and UDP speeds for the five busiest process groups in your Windows session. IP and MAC addresses stay hidden until you choose **Show IP/MAC**. If rates are unavailable, Pulse shows TCP counts.
-- The quick start, privacy policy and sensor guide are available in both languages.
+- **Free for noncommercial use.** Commercial use, including internal business use, requires prior written permission or a valid paid commercial license. Public redistribution requires express authorization. [Read the license](https://github.com/wang2000star/windows-stats/blob/v0.15.1/LICENSE) or [ask about licensing](https://github.com/wang2000star/windows-stats/issues) without sharing confidential details.
+- Right-click the bar and choose **About & licensing** to check your version and access the terms. The ZIP, sensor MSI and Store package include LICENSE.txt. No activation or online license checks are required.
+- Previous copies retain their original terms. Third-party licenses remain unchanged.
 
 ### Install or upgrade
 
-Download **Pulse-Rust-0.15.0-win-x64.zip** below. Compare its SHA-256 with the matching checksum using PowerShell `Get-FileHash`. The EXE and MSI are unsigned. Exit any older copy, extract the entire archive, then open **Pulse-Rust.exe**.
+Download **Pulse-Rust-0.15.1-win-x64.zip** below. Compare its SHA-256 with the matching checksum using PowerShell `Get-FileHash`. The EXE and MSI are unsigned. Exit any older copy, extract the entire archive, then open **Pulse-Rust.exe**.
 
 For supported CPU temperature sensors and per-process rates, install **Pulse.Thermal.msi** with administrator approval. Exit Pulse before updating an older service. Version 0.14.0 or newer is required for process rates. The service runs on demand as LocalSystem and stops after Pulse exits. No hardware drivers are installed.
 
 ---
 
-### 0.15.0 更新
+### 0.15.1 更新
 
-首次启动默认英文，旧版升级后也会使用英文。右键监控条，选择 **Language / 语言 → 简体中文** 即可切换，无需重启。重启或恢复默认布局都会保留选择。快速指南、隐私政策和温度服务说明现已提供中英文版本。
+**非商业用途免费。** 商业使用（包括企业内部业务使用）须事先取得书面许可或购买有效的商业许可证。公开再分发须取得明确授权。[查看许可](https://github.com/wang2000star/windows-stats/blob/v0.15.1/LICENSE) · [授权咨询](https://github.com/wang2000star/windows-stats/issues)（公开可见，请勿提交敏感信息）。
 
-经典菜单栏的网络面板同时显示各活动物理网卡的实时下载、上传和链路速率，复用任务栏的同一次采样。IPv4 和物理地址默认遮挡，点击「显示地址」可临时查看。切换指标或关闭详情后恢复遮挡。安装新版服务后，按当前会话进程分别显示 TCP 和 UDP 的下载及上传速率。按同名进程合计，显示前五项。收起面板后停止进程流量采集。无有效速率时仍显示 TCP 连接数。
+右键监控条，选择「关于与授权」查看版本和许可说明。ZIP、采集服务 MSI 和商店包均包含 LICENSE.txt。无需激活或联网验证。已取得的旧版副本和第三方组件继续适用原有条款。
 
 ### 安装与升级
 

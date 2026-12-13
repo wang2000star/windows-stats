@@ -1,0 +1,48 @@
+Pulse Metrics Noncommercial License 1.0
+Copyright © 2026 wang2000star
+
+English
+
+Scope
+Effective December 14, 2026, these terms cover the original source code, binaries and documentation distributed by wang2000star with this license, starting with Pulse Metrics 0.15.1 (Microsoft Store 0.15.1.0), including the Pulse Rust portable edition and sensor service. They do not change the terms of earlier copies. All rights not expressly granted are reserved.
+
+Free noncommercial use
+You may download, install, run and back up the software at no charge for noncommercial purposes. You may study, build and privately modify its source code for those purposes. Examples include personal noncommercial use, independent learning and noncommercial teaching and research. You may share links to official downloads.
+
+Commercial use
+Before using the software, its code or a modified version commercially, obtain prior written permission from wang2000star or purchase a valid commercial license from wang2000star or an authorized seller. Follow the scope and conditions of that authorization.
+
+Commercial use includes internal business operations of a for-profit organization, paid client work, paid deployment or maintenance, resale, commercial bundling and integration into commercial products or services. Internal business use counts even when the software is provided at no charge. A download, donation, inquiry or payment that does not expressly include commercial rights grants no such rights.
+
+Distribution and branding
+Public redistribution of original or modified copies, sublicensing and use of the project name or logo to brand another product require express written authorization covering that activity. You may identify the project accurately in reviews, documentation and links. Rights granted directly under applicable platform terms, including GitHub viewing and forking permissions, remain unaffected.
+
+Other rights
+Third-party components remain under their own licenses. See the third-party notices included in official distributions. These terms do not limit rights under those licenses, rights that applicable law protects against contractual restriction or rights granted under separate agreements.
+
+Licensing inquiries
+Open a GitHub issue with a brief, nonconfidential description of the intended use and whether you plan to redistribute the software. Issues are public. Do not post personal, payment or confidential business information.
+https://github.com/wang2000star/windows-stats/issues
+
+简体中文
+
+适用范围
+本许可自 2026 年 12 月 14 日起生效，适用于 wang2000star 自 Pulse Metrics 0.15.1（微软商店版 0.15.1.0）起随本许可发布的原创源代码、程序及文档，包括 Pulse Rust 便携版和采集服务。此前取得的副本仍适用原有条款。权利人保留本许可未明确授予的权利。
+
+免费非商业使用
+你可以出于非商业目的免费下载、安装、运行和备份本软件，也可以为这些目的学习、编译源码及私下修改自用。允许的用途包括个人非商业自用、自主学习、非商业教学与研究。你可以分享官方下载链接。
+
+商业使用
+将本软件、其代码或修改版用于商业目的之前，须事先取得 wang2000star 的书面许可，或从 wang2000star 或其授权销售方购买有效的商业许可证，并遵守授权范围和条件。
+
+商业用途包括营利性组织内部业务使用、付费客户项目、收费部署或维护、转售、商业捆绑及集成到商业产品或服务。企业内部业务使用即使未单独收取软件费用，也属于商用。下载、捐赠、咨询或未明确包含商用权的付款均不授予商用权。
+
+分发与品牌
+公开分发原版或修改版、再许可、将本项目名称或标志用作其他产品的品牌，均须取得明确涵盖该行为的书面授权。允许在评测、文档和链接中如实指明本项目。适用平台条款直接授予的权利不受影响，包括 GitHub 上的查看与派生仓库（Fork）权限。
+
+其他权利
+第三方组件适用各自的许可证，详见官方发行包随附的第三方声明。本许可不限制第三方许可证授予的权利、适用法律规定不得通过合同限制的权利，或其他协议已授予的权利。
+
+授权咨询
+请通过 GitHub Issues 简要说明使用场景和是否需要再分发，仅提供非敏感信息。该渠道公开可见，请勿提交个人信息、支付资料或商业机密。
+https://github.com/wang2000star/windows-stats/issues

@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+**Free for noncommercial use.** Starting with 0.15.1, commercial use, including internal business use, requires prior written permission or a valid paid commercial license. Public redistribution requires express authorization. [License](LICENSE) · [Licensing inquiries](https://github.com/wang2000star/windows-stats/issues) (public, no confidential details).
+
 A lightweight taskbar monitor for **Windows 11 x64**, built with Rust and Win32. See CPU load, memory use, GPU activity and network speeds at a glance. Click a metric to find the process behind a spike.
 
 [Website & download](https://wfz521.com/pulse/) · [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest) · [Quick start](#quick-start) · [Privacy](PRIVACY.en.md) · [Report an issue](https://github.com/wang2000star/windows-stats/issues)
@@ -87,7 +89,7 @@ The full build also needs .NET SDK 9 with Native AOT prerequisites and WiX 5.0.2
 .\scripts\package.ps1 -Destination target/dist -Output target/out
 ~~~
 
-The ZIP includes the desktop app, service MSI, PowerShell helper, bilingual quick start and third-party notices. A SHA-256 file is written alongside it. See [Microsoft Store packaging](docs/Store.build.en.md) and the [English listing](docs/Store.en-US.md).
+The ZIP includes the desktop app, service MSI, PowerShell helper, bilingual quick start, LICENSE.txt and third-party notices. Right-click the bar and select **About & licensing** for the version and licensing details. A SHA-256 file is written alongside the ZIP. See [Microsoft Store packaging](docs/Store.build.en.md) and the [English listing](docs/Store.en-US.md).
 
 ## Contributing
 

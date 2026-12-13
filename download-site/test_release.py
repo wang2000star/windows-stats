@@ -57,15 +57,20 @@ class RetentionTests(TestCase):
 
 class SiteTests(TestCase):
     def test_both_locales_must_be_current(self):
-        from verify import BASE, DOWNLOAD, RELEASE, check_site
+        from verify import BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, check_site, license_html
 
         digest = sha256(b'zip').hexdigest()
         pages = {BASE + DOWNLOAD: b'zip', BASE + DOWNLOAD + '.sha256': b'sum'}
         for page, prefix in [('', ''), ('zh-CN/', '../')]:
             pages[BASE + page] = (digest + f' href="{prefix}{DOWNLOAD}" href="{RELEASE}" '
-                                  f'href="{prefix}{DOWNLOAD}.sha256"').encode()
+                                  f'href="{prefix}{DOWNLOAD}.sha256" href="{LICENSE_PAGE}"').encode()
+            pages[BASE + page + LICENSE_PAGE] = license_html(bool(page)).encode()
         with patch('verify.fetch', side_effect=pages.__getitem__):
             check_site(digest, b'sum')
+            pages[BASE + LICENSE_PAGE] = b'missing'
+            with self.assertRaises(ValueError):
+                check_site(digest, b'sum')
+            pages[BASE + LICENSE_PAGE] = license_html(False).encode()
             pages[BASE + 'zh-CN/'] = b'stale'
             with self.assertRaises(ValueError):
                 check_site(digest, b'sum')

@@ -20,6 +20,7 @@ try {
         Copy-Item -LiteralPath 'scripts\Temperature.ps1' -Destination $dest -Force
     }
     Copy-Item -LiteralPath 'target\release\pulse-rs.exe' -Destination "$dest\Pulse-Rust.exe" -Force
+    Copy-Item -LiteralPath LICENSE -Destination "$dest\LICENSE.txt" -Force
     Get-FileHash -LiteralPath "$dest\Pulse-Rust.exe" -Algorithm SHA256
 } finally {
     Pop-Location

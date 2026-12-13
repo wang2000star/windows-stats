@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+**非商业用途免费。** 从 0.15.1 起，商业使用（包括企业内部业务使用）须事先取得书面许可或购买有效的商业许可证。公开再分发须取得明确授权。[许可全文](LICENSE) · [授权咨询](https://github.com/wang2000star/windows-stats/issues)（公开可见，请勿提交敏感信息）。
+
 在 Windows 11 任务栏查看 CPU、内存、GPU、磁盘、网络、电池和 CPU 封装温度。点击指标就能看到最近的趋势和高占用进程。便携版名为 Pulse Rust，使用 Rust 和 Win32 绘制。
 
 [官网与直接下载](https://wfz521.com/pulse/zh-CN/) · [GitHub 下载](https://github.com/wang2000star/windows-stats/releases/latest) · [使用说明](#使用) · [隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wang2000star/windows-stats/issues)
@@ -106,7 +108,7 @@ cargo run --locked
 | src/thermal.rs | 服务连接、读取、重试和状态 |
 | sensor-bridge | Native AOT 温度采集服务与 WiX 安装清单 |
 
-完整构建后运行 `.\scripts\package.ps1` 可生成带快速指南、第三方声明和 SHA-256 校验文件的发布包。GitHub Actions 对 main 的推送执行 Windows 构建及校验。仅推送与 Cargo.toml 版本相符的 v 前缀标签时发布 Release。
+完整构建后运行 `.\scripts\package.ps1` 可生成带快速指南、LICENSE.txt、第三方声明和 SHA-256 校验文件的发布包。右键监控条选择「关于与授权」可查看版本与许可说明。GitHub Actions 对 main 的推送执行 Windows 构建及校验。仅推送与 Cargo.toml 版本相符的 v 前缀标签时发布 Release。
 
 后续修改指标时同步检查 Metric、ALL、布局宽度、采样值与菜单映射。新增平台调用将 unsafe 限制在 Windows 接口附近，并确保资源回收。UI 线程不做硬件枚举或阻塞式采样。
 

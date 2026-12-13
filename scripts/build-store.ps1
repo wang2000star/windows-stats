@@ -41,6 +41,7 @@ try {
     Copy-Item -LiteralPath 'target\store-build\release\pulse-rs.exe' -Destination "$root\PulseMetrics.exe"
     Copy-Item -LiteralPath $Service -Destination "$root\Pulse.Thermal.exe"
     Copy-Item -LiteralPath $Notices -Destination "$root\THIRD-PARTY-NOTICES.txt"
+    Copy-Item -LiteralPath LICENSE -Destination "$root\LICENSE.txt"
 
     Add-Type -AssemblyName System.Drawing
     $assets = New-Item -Type Directory -Path "$root\Assets"

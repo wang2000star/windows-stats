@@ -13,6 +13,9 @@
       <ComponentGroupRef Id="Payload"/>
     </Feature>
     <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
+      <Component Id="ProjectLicense" Guid="*" Bitness="always64">
+        <File Id="LicenseText" Name="LICENSE.txt" Source="LICENSE" KeyPath="yes"/>
+      </Component>
       <Component Id="Service" Guid="B717AE06-FB8D-471E-8571-177E002141C1" Bitness="always64">
         <File Id="ServiceExe" Source="$(var.Payload)\Pulse.Thermal.exe" KeyPath="yes"/>
         <ServiceInstall Id="Thermal" Name="PulseRustThermal" DisplayName="Pulse CPU Sensors / CPU 温度采集"

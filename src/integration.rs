@@ -106,6 +106,57 @@ pub fn notify(bar: HWND, message: &str) {
     }
 }
 
+pub fn about(bar: HWND) {
+    let url = tr(
+        "https://wfz521.com/pulse/license-1.0.html",
+        "https://wfz521.com/pulse/zh-CN/license-1.0.html",
+    );
+    let text = format!(
+        "{} {}\n© 2026 wang2000star\n\n{}\n\n{}",
+        if cfg!(feature = "store") {
+            "Pulse Metrics"
+        } else {
+            "Pulse Rust"
+        },
+        env!("CARGO_PKG_VERSION"),
+        tr(
+            "Free for noncommercial use. Commercial use, including internal business use, requires prior written permission or a valid paid commercial license.",
+            "非商业用途免费。商业使用（包括企业内部业务使用）须事先取得书面许可或购买有效的商业许可证。"
+        ),
+        tr(
+            "Open the license and contact options in your browser?",
+            "在浏览器中查看完整许可条款和授权咨询方式？"
+        )
+    );
+    let message = wide(OsStr::new(&text));
+    // Only open the project's fixed HTTPS page after an explicit request.
+    let choice = unsafe {
+        MessageBoxW(
+            bar,
+            message.as_ptr(),
+            crate::APP_TITLE,
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONINFORMATION,
+        )
+    };
+    if choice == IDYES {
+        let page = wide(OsStr::new(url));
+        if unsafe {
+            ShellExecuteW(
+                bar,
+                w!("open"),
+                page.as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            )
+        } as isize
+            <= 32
+        {
+            notify(bar, url);
+        }
+    }
+}
+
 pub fn temperature_action(bar: HWND) {
     if cfg!(feature = "store") || crate::thermal::status() != crate::thermal::Status::Missing {
         crate::thermal::retry();

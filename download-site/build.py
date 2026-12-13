@@ -18,6 +18,22 @@ ASSET = f'Pulse-Rust-{VERSION}-win-x64.zip'
 DOWNLOAD = f'download/v{VERSION}/{ASSET}'
 RELEASE = f'{REPO}/releases/download/v{VERSION}/{ASSET}'
 OUT = ROOT / 'target' / 'pulse-site' / f'v{VERSION}'
+LICENSE_PAGE = 'license-1.0.html'
+CONTACT = REPO + '/issues'
+
+
+def license_html(zh):
+    source = (ROOT / 'LICENSE').read_text(encoding='utf-8')
+    header, body = source.split('\nEnglish\n')
+    en, cn = body.split('\n简体中文\n')
+    parts = [f'<p>{escape(header.strip()).replace(chr(10), "<br>")}</p>']
+    for block in (cn if zh else en).strip().split('\n\n'):
+        heading, sep, paragraph = block.partition('\n')
+        if sep:
+            parts.append(f'<h2>{escape(heading)}</h2>')
+        parts.append(f'<p>{escape(paragraph if sep else block)}</p>')
+    label = '在 GitHub 咨询授权' if zh else 'Ask about licensing on GitHub'
+    return '\n'.join(parts).replace('\n' + CONTACT + '</p>', f'</p><p><a href="{CONTACT}">{label}</a></p>')
 
 
 def policy(zh):
@@ -61,24 +77,28 @@ def icon(name):
     return f'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="{paths[name]}"/></svg>'
 
 
-def render(zh, digest, size, privacy=False):
+def render(zh, digest, size, slug=''):
     def t(en, cn):
         return cn if zh else en
 
     lang = t('en', 'zh-CN')
     prefix = t('', '../')
     sub = t('', 'zh-CN/')
-    slug = 'privacy.html' if privacy else ''
     alt = t('zh-CN/', '../') + slug
     destination = OUT / sub / (slug or 'index.html')
     destination.parent.mkdir(parents=True, exist_ok=True)
     privacy_label = t('Privacy policy', '隐私政策')
+    license_label = t('License', '许可条款')
+    heading = license_label if slug == LICENSE_PAGE else privacy_label
     setup = t('Installation', '安装指南')
-    title = (privacy_label + ' · Pulse Metrics' if privacy else
+    title = (heading + ' · Pulse Metrics' if slug else
              t('Pulse Metrics · Windows 11 taskbar monitor', 'Pulse Metrics · Windows 11 任务栏系统监控'))
-    description = t('Monitor CPU, memory, GPU and network traffic from your Windows 11 taskbar. Free download for x64. English and Simplified Chinese.',
-                    '在 Windows 11 任务栏查看 CPU、内存、显卡、温度和进程网速。免费下载 x64 版，支持英文和简体中文。')
-    if privacy:
+    description = t('Monitor CPU, memory, GPU and network traffic from your Windows 11 taskbar. Free for noncommercial use. Commercial use requires a license.',
+                    '在 Windows 11 任务栏查看 CPU、内存、显卡、温度和进程网速。非商业用途免费，商用须授权。')
+    if slug == LICENSE_PAGE:
+        description = t('Pulse Metrics noncommercial license and commercial licensing inquiries.',
+                        'Pulse Metrics 非商业使用许可与商业授权咨询。')
+    elif slug == 'privacy.html':
         description = t('What Pulse Metrics reads on your PC, what it stores and how to delete your settings.',
                         '了解 Pulse Metrics 在本机读取、保留的数据及偏好设置的删除方法。')
     cells = [
@@ -93,12 +113,12 @@ def render(zh, digest, size, privacy=False):
         f'<a href="{image}{name}.png" data-caption="{caption}" aria-current="{str(i == 0).lower()}">{icon(key)}{label}</a>'
         for i, (key, name, label, caption) in enumerate(cells)
     )
-    if privacy:
+    if slug:
         content = f"""
         <article class="policy">
           <a href="./">← {t('Back to Pulse Metrics', '返回 Pulse Metrics')}</a>
-          <h1>{privacy_label}</h1>
-          {policy(zh)}
+          <h1>{heading}</h1>
+          {license_html(zh) if slug == LICENSE_PAGE else policy(zh)}
         </article>"""
     else:
         content = f"""
@@ -111,7 +131,8 @@ def render(zh, digest, size, privacy=False):
               <a class="primary" href="{prefix}{DOWNLOAD}" download>{icon('download')}{t('Download for Windows', '本站下载 Windows 版')}</a>
               <a class="secondary" href="{RELEASE}">{t('GitHub mirror', 'GitHub 下载')}{icon('arrow')}</a>
             </div>
-            <p class="fine">{t('Free', '免费')} · ZIP · {size:.1f} MiB · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
+            <p class="fine">{t('Free for noncommercial use', '非商业用途免费')} · ZIP · {size:.1f} MiB · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
+            <p class="fine"><a href="{LICENSE_PAGE}">{t('Commercial use requires permission or a paid license', '商业使用须事先获得书面许可或购买商业许可证')}</a></p>
           </div>
           <figure aria-label="{t('Panel previews', '面板预览')}">
             <a id="preview" class="preview" href="{image}01-CPU.png" aria-label="{t('Enlarge screenshot', '放大查看截图')}">
@@ -172,6 +193,7 @@ def render(zh, digest, size, privacy=False):
     <a href="./" class="foot-logo"><img src="{assets}pulse.svg" width="24" height="24" alt="">Pulse Metrics</a>
     <a href="{REPO}/issues">{t('Support','问题反馈')}</a>
     <a href="privacy.html">{privacy_label}</a>
+    <a href="{LICENSE_PAGE}">{license_label}</a>
     <a href="https://beian.miit.gov.cn/">豫ICP备2026051617号-1</a>
   </footer>
 </body>
@@ -198,8 +220,8 @@ def build(archive):
     copyfile(archive, binary)
     binary.with_suffix('.zip.sha256').write_bytes(checksum)
     for zh in (False, True):
-        for privacy in (False, True):
-            render(zh, digest, binary.stat().st_size / 1048576, privacy)
+        for slug in ('', 'privacy.html', LICENSE_PAGE):
+            render(zh, digest, binary.stat().st_size / 1048576, slug)
     print(OUT)
 
 

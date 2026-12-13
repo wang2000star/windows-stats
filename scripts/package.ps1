@@ -25,6 +25,7 @@ try {
     if ($view.Fetch().StringData(1) -ne $version) { throw 'Unexpected MSI product version' }
     $view.Close()
     Copy-Item -LiteralPath 'docs\QuickStart.txt' -Destination $stage
+    Copy-Item -LiteralPath LICENSE -Destination "$stage\LICENSE.txt"
 
     # Only use dependency metadata and licenses, never the developer's own paths or settings.
     $notices = [Collections.Generic.List[string]]::new()
@@ -65,7 +66,7 @@ try {
     Compress-Archive -LiteralPath $files.FullName -DestinationPath $zip -Force
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        if ($archive.Entries.Count -ne 5) { throw 'Unexpected ZIP contents' }
+        if ($archive.Entries.Count -ne 6) { throw 'Unexpected ZIP contents' }
         foreach ($file in $files) {
             $stream = $archive.GetEntry($file.Name).Open()
             try {

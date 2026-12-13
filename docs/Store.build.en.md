@@ -2,7 +2,7 @@
 
 **English** · [简体中文](Store.md) · [Readme](../README.md)
 
-We withdrew 0.14.0.0 and submitted the bilingual 0.15.0.0 package for certification. Both en-US and zh-CN have complete Store listings. The three restricted capabilities still require Microsoft approval. Follow the [release checks and website cleanup steps](../download-site/README.md) for each release.
+We withdrew 0.15.0.0. Starting with 0.15.1.0, the package includes LICENSE.txt. Set the additional license terms in each Store listing to the corresponding language's license URL and retain third-party notices. Follow the [release checks and website cleanup steps](../download-site/README.md) for each release.
 
 ## Packaging
 

@@ -1,6 +1,12 @@
 Pulse Rust  ·  Windows 11 x64  ·  English / 简体中文
 https://github.com/wang2000star/windows-stats
 
+Free for noncommercial use. Business use requires prior written permission or a paid
+commercial license. See LICENSE.txt or right-click the bar > About & licensing.
+非商业用途免费。商业使用（包括企业内部业务使用）须事先获得书面许可或购买有效的商业许可证。
+详见 LICENSE.txt 或右键监控条选择「关于与授权」。
+Licensing / 授权咨询 https://github.com/wang2000star/windows-stats/issues
+
 English
 1. Extract the entire ZIP to a permanent folder. Open Pulse-Rust.exe as a standard user.
 2. Right-click the bar > Language / 语言 > English or 简体中文. English is the default.

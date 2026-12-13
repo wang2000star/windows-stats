@@ -8,7 +8,7 @@ import subprocess
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from build import ASSET, BASE, DOWNLOAD, RELEASE, ROOT, VERSION
+from build import ASSET, BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, ROOT, VERSION, license_html
 from release_check import fetch, latest_release
 
 
@@ -18,11 +18,16 @@ def check_local(directory, digest, checksum):
             or (directory / (ASSET + '.sha256')).read_bytes() != checksum):
         raise ValueError('Local ZIP or checksum differs from GitHub')
     with ZipFile(archive) as package:
-        for name in ('Pulse-Rust.exe', 'Pulse.Thermal.msi', 'Temperature.ps1'):
+        for name in ('Pulse-Rust.exe', 'Pulse.Thermal.msi', 'Temperature.ps1', 'LICENSE.txt'):
             if package.read(name) != (directory / 'Pulse-Rust' / name).read_bytes():
                 raise ValueError(f'Portable copy differs from release: {name}')
+        license_text = package.read('LICENSE.txt').decode('utf-8').splitlines()
+        if license_text != (ROOT / 'LICENSE').read_text(encoding='utf-8').splitlines():
+            raise ValueError('Release license differs from repository')
     with ZipFile(directory / 'Store' / f'PulseMetrics-{VERSION}.0-x64.msix') as package:
         manifest = ElementTree.fromstring(package.read('AppxManifest.xml'))
+        if license_text != package.read('LICENSE.txt').decode('utf-8').splitlines():
+            raise ValueError('MSIX license differs from portable license')
         identity = manifest.find('{*}Identity')
         languages = [r.get('Language') for r in manifest.findall('./{*}Resources/{*}Resource')]
         if (identity is None or identity.get('Name') != 'wangfangzhen.PulseMetrics'
@@ -35,9 +40,12 @@ def check_local(directory, digest, checksum):
 def check_site(digest, checksum):
     for page, prefix in [('', ''), ('zh-CN/', '../')]:
         html = fetch(BASE + page).decode('utf-8')
-        links = [prefix + DOWNLOAD, prefix + DOWNLOAD + '.sha256', RELEASE]
+        links = [prefix + DOWNLOAD, prefix + DOWNLOAD + '.sha256', RELEASE, LICENSE_PAGE]
         if digest not in html or any(f'href="{link}"' not in html for link in links):
             raise ValueError(f'Incorrect download links or checksum on {BASE + page}')
+        terms = fetch(BASE + page + LICENSE_PAGE).decode('utf-8').replace('\r\n', '\n')
+        if license_html(bool(page)) not in terms:
+            raise ValueError(f'Incorrect license on {BASE + page + LICENSE_PAGE}')
     if (sha256(fetch(BASE + DOWNLOAD)).hexdigest() != digest
             or fetch(BASE + DOWNLOAD + '.sha256') != checksum):
         raise ValueError('Live ZIP or checksum differs from GitHub')

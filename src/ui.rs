@@ -510,6 +510,10 @@ impl Windows {
                 integration::temperature_action(self.bar);
                 return;
             }
+            52 => {
+                integration::about(self.bar);
+                return;
+            }
             53 => {
                 prefs.auto_temperature = !prefs.auto_temperature;
                 prefs.sync_temperature(state(|s| s.history.latest().temp.is_some()));
@@ -950,6 +954,13 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
         }
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         add(menu, 40, tr("Reset layout", "恢复默认布局"), false, true);
+        add(
+            menu,
+            52,
+            tr("About && licensing…", "关于与授权…"),
+            false,
+            true,
+        );
         add(
             menu,
             41,
