@@ -1,0 +1,35 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Pulse CPU 温度采集" Language="2052" Codepage="65001" Manufacturer="Pulse Rust"
+           Version="$(var.Version)" UpgradeCode="167D719A-45CA-45FF-8182-A90596686D87"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装更新的温度采集组件。" />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="ROOTDIR" Name="Pulse Rust">
+        <Directory Id="INSTALLFOLDER" Name="Thermal" />
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main">
+      <ComponentGroupRef Id="Payload"/>
+    </Feature>
+    <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
+      <Component Id="Service" Guid="B717AE06-FB8D-471E-8571-177E002141C1" Bitness="always64">
+        <File Id="ServiceExe" Source="$(var.Payload)\Pulse.Thermal.exe" KeyPath="yes"/>
+        <ServiceInstall Id="Thermal" Name="PulseRustThermal" DisplayName="Pulse CPU 温度采集"
+                        Description="Pulse 运行时读取 CPU 封装温度，客户端断开后停止。"
+                        Type="ownProcess" Start="demand" ErrorControl="normal"
+                        Account="LocalSystem" Arguments="--service" Vital="yes">
+          <PermissionEx Id="LocalReaders" Sddl="D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;LCRP;;;IU)" />
+        </ServiceInstall>
+        <ServiceControl Id="Lifecycle" Name="PulseRustThermal" Stop="both" Remove="uninstall" Wait="yes"/>
+      </Component>
+    </ComponentGroup>
+    <!-- An upgrade can require a successful package reading before committing. -->
+    <Property Id="VERIFYCPU" Secure="yes" />
+    <CustomAction Id="CheckSensor" FileRef="ServiceExe" ExeCommand="--probe"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="CheckSensor" After="InstallServices" Condition="NOT Installed AND VERIFYCPU = 1" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
