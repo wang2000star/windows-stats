@@ -62,6 +62,7 @@ pub(crate) mod gpu;
 pub(crate) use system::interfaces;
 mod network;
 mod system;
+mod traffic;
 use crate::{
     hardware::{self, Rows},
     model::Sample,
@@ -92,6 +93,7 @@ impl Details {
 }
 #[derive(Default)]
 pub struct Reader {
+    traffic: Option<traffic::Reader>,
     processes: Option<ProcessCounter>,
     drives: Option<(Instant, Rows)>,
     health: Option<(Instant, Rows)>,
@@ -112,6 +114,9 @@ impl Reader {
     pub fn read(&mut self, sample: &Sample, mut info: Details) -> Details {
         let metric = info.metric;
         let extended = info.extended;
+        if !info.showing(Metric::Network) {
+            self.traffic = None;
+        }
         if matches!(metric, Some(Metric::Cpu | Metric::Memory))
             || (extended && metric == Some(Metric::Disk))
         {
@@ -151,7 +156,7 @@ impl Reader {
             }
             Some(Metric::Battery) => cached(&mut self.battery, 3, hardware::battery),
             Some(Metric::Network) => {
-                let mut n = network::read();
+                let mut n = network::read(self.traffic.get_or_insert_default().poll());
                 info.rows = std::mem::take(&mut n.processes);
                 info.network = Some(n);
                 return info;

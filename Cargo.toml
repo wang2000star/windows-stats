@@ -1,9 +1,12 @@
 [package]
 name = "pulse-rs"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2024"
 rust-version = "1.85"
 publish = false
+
+[features]
+store = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

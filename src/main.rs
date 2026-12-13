@@ -11,6 +11,12 @@ mod sensors;
 mod thermal;
 mod ui;
 
+const APP_TITLE: *const u16 = if cfg!(feature = "store") {
+    windows_sys::core::w!("Pulse Metrics")
+} else {
+    windows_sys::core::w!("Pulse Rust")
+};
+
 fn main() {
     if std::env::args().any(|arg| arg == "--probe") {
         let mut sensors = sensors::Sensors::default();

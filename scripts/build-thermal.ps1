@@ -1,4 +1,4 @@
-param([string]$Destination = '发布\Pulse-Rust')
+param([string]$Destination = '发布\Pulse-Rust',[string]$ServiceOutput)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
@@ -17,9 +17,12 @@ try {
     # native file version increasing across that transition and subsequent releases.
     dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -p:Version=$version -p:FileVersion=1.$version -o $payload
     if ($LASTEXITCODE) { throw 'Temperature service build failed' }
+    $test = Start-Process -FilePath "$payload\Pulse.Thermal.exe" -ArgumentList '--test-network' -WindowStyle Hidden -PassThru -Wait
+    if ($test.ExitCode -ne 0) { throw "Network self-test failed ($($test.ExitCode))" }
     New-Item -Path $Destination -ItemType Directory -Force | Out-Null
     $msi = Join-Path $Destination 'Pulse.Thermal.msi'
     & $wix build sensor-bridge\Service.wxs -arch x64 -d "Version=$version" -d "Payload=$payload" -intermediatefolder $stage -pdbtype none -o $msi
     if ($LASTEXITCODE) { throw 'MSI build failed' }
+    if ($ServiceOutput) { Copy-Item -LiteralPath "$payload\Pulse.Thermal.exe" -Destination $ServiceOutput }
     Get-FileHash -LiteralPath $msi
 } finally { Pop-Location }

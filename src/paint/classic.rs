@@ -316,7 +316,9 @@ impl Canvas {
                 } else {
                     self.pill(TEMP_BOX, 7, self.soft(accent));
                     let (title, tip) = match v.thermal {
-                        crate::thermal::Status::Missing => ("安装温度服务", "首次需管理员确认"),
+                        crate::thermal::Status::Missing if !cfg!(feature = "store") => {
+                            ("安装温度服务", "首次需管理员确认")
+                        }
                         crate::thermal::Status::NoSensor => {
                             ("无封装温度读数", "检查驱动后点击重试")
                         }
@@ -947,7 +949,56 @@ impl Canvas {
                 } else {
                     "进程 TCP 连接 · 不含回环"
                 };
-                if v.scrub.is_none() && v.details.network.is_some() && v.details.rows.is_empty() {
+                if let Some(r) = v
+                    .details
+                    .network
+                    .as_ref()
+                    .and_then(|n| n.speeds.as_ref())
+                    .filter(|_| v.scrub.is_none())
+                {
+                    self.section(
+                        550,
+                        if r.partial {
+                            "进程网速 · 部分数据"
+                        } else {
+                            "进程网速 · TCP + UDP"
+                        },
+                    );
+                    self.text([19, 570, 134, 17], "进程", 0, self.dim, DT_LEFT);
+                    self.text([155, 570, 78, 17], "↓ 下载", 0, blue, DT_RIGHT);
+                    self.text([239, 570, 78, 17], "↑ 上传", 0, red, DT_RIGHT);
+                    if r.rows.is_empty() {
+                        self.text(
+                            [18, 606, 300, 24],
+                            "当前会话暂无流量",
+                            1,
+                            self.dim,
+                            DT_CENTER,
+                        );
+                    }
+                    for (i, (name, rates)) in r.rows.iter().enumerate() {
+                        let y = 589 + 22 * i as i32;
+                        self.text(
+                            [19, y, 134, 21],
+                            name,
+                            if name.is_ascii() { 8 } else { 1 },
+                            self.ink,
+                            DT_LEFT,
+                        );
+                        for (j, &rate) in rates.iter().enumerate() {
+                            self.text(
+                                [155 + 84 * j as i32, y, 78, 21],
+                                &value(m, Some(rate), false),
+                                1,
+                                self.ink,
+                                DT_RIGHT,
+                            );
+                        }
+                    }
+                } else if v.scrub.is_none()
+                    && v.details.network.is_some()
+                    && v.details.rows.is_empty()
+                {
                     self.section(550, label);
                     self.text([18, 590, 300, 24], "暂无可用连接", 1, self.dim, DT_CENTER);
                 } else {

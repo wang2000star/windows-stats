@@ -529,7 +529,7 @@ impl Windows {
                 MessageBoxW(
                     self.bar,
                     w!("无法保存布局，本次更改仅对当前会话有效。"),
-                    w!("Pulse Rust"),
+                    crate::APP_TITLE,
                     MB_OK,
                 );
             }
@@ -815,7 +815,9 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
         let live = state(|s| s.history.latest().temp.is_some());
         let label = if live {
             "CPU 封装温度已连接"
-        } else if crate::thermal::status() == crate::thermal::Status::Missing {
+        } else if !cfg!(feature = "store")
+            && crate::thermal::status() == crate::thermal::Status::Missing
+        {
             "安装温度服务…"
         } else {
             "重新连接温度服务"
@@ -828,16 +830,28 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
             p.auto_temperature,
             true,
         );
-        add(
-            menu,
-            50,
-            "登录时启动 Pulse",
-            integration::login_enabled().unwrap_or(false),
-            true,
-        );
+        if !cfg!(feature = "store") {
+            add(
+                menu,
+                50,
+                "登录时启动 Pulse",
+                integration::login_enabled().unwrap_or(false),
+                true,
+            );
+        }
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         add(menu, 40, "恢复默认布局", false, true);
-        add(menu, 41, "退出 Pulse Rust", false, true);
+        add(
+            menu,
+            41,
+            if cfg!(feature = "store") {
+                "退出 Pulse Metrics"
+            } else {
+                "退出 Pulse Rust"
+            },
+            false,
+            true,
+        );
         let mut point = POINT::default();
         GetCursorPos(&mut point);
         SetForegroundWindow(bar);
@@ -954,8 +968,15 @@ pub fn run() {
                 null(),
             )
         };
-        let bar = make(w!("Pulse Rust"), null_mut());
-        let card = make(w!("Pulse Rust · 详情"), bar);
+        let bar = make(crate::APP_TITLE, null_mut());
+        let card = make(
+            if cfg!(feature = "store") {
+                w!("Pulse Metrics · 详情")
+            } else {
+                w!("Pulse Rust · 详情")
+            },
+            bar,
+        );
         if bar.is_null() || card.is_null() {
             return;
         }

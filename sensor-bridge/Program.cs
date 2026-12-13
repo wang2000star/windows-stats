@@ -4,19 +4,22 @@ using System.Security.Principal;
 using System.ServiceProcess;
 using LibreHardwareMonitor.Hardware;
 
+if (args is ["--test-network"]) return Traffic.SelfTest();
 if (args is ["--probe"]) return await ThermalService.Sample(null, CancellationToken.None);
-if (args is not ["--service"] || Environment.UserInteractive) return 6;
+if (Environment.UserInteractive || args is not (["--service"] or ["--store-service"])) return 6;
+ThermalService.Store = args[0] == "--store-service";
 using var service = new ThermalService();
 ServiceBase.Run(service);
 return 0;
 
 sealed class ThermalService : ServiceBase
 {
+    internal static bool Store { get; set; }
     private readonly CancellationTokenSource shutdown = new();
     private Task? worker;
     public ThermalService()
     {
-        ServiceName = "PulseRustThermal";
+        ServiceName = Store ? "PulseRustStoreSensors" : "PulseRustThermal";
         AutoLog = false;
         CanStop = true;
     }
@@ -31,7 +34,10 @@ sealed class ThermalService : ServiceBase
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
                 await pipe.WaitForConnectionAsync(timeout.Token);
-                await Sample(pipe, shutdown.Token);
+                using var active = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+                var network = Traffic.Serve(pipe, active.Token);
+                try { await Sample(pipe, shutdown.Token); }
+                finally { active.Cancel(); await network; }
             }
             catch (OperationCanceledException) { }
             catch (IOException) { } // Closing the GUI releases the only reader.
@@ -50,7 +56,7 @@ sealed class ThermalService : ServiceBase
         worker?.Wait(TimeSpan.FromSeconds(5));
     }
 
-    private static NamedPipeServerStream CreatePipe()
+    internal static NamedPipeServerStream CreatePipe(string name = "PulseRust.Cpu.v2")
     {
         // Only local interactive readers. This service never reads commands or paths.
         var acl = new PipeSecurity();
@@ -61,9 +67,9 @@ sealed class ThermalService : ServiceBase
             PipeAccessRights.FullControl, AccessControlType.Allow));
         acl.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null),
             PipeAccessRights.Read | PipeAccessRights.Synchronize, AccessControlType.Allow));
-        return NamedPipeServerStreamAcl.Create("PulseRust.Cpu.v2", PipeDirection.Out, 1,
+        return NamedPipeServerStreamAcl.Create(Store ? "Store." + name : name, PipeDirection.Out, 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance,
-            0, 256, acl);
+            0, 4096, acl);
     }
 
     public static async Task<int> Sample(Stream? output, CancellationToken cancel)
@@ -73,15 +79,15 @@ sealed class ThermalService : ServiceBase
         {
             computer.Open();
             var cpu = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
-            if (cpu == null) return 2;
+            if (cpu == null && output == null) return 2;
             ISensor? package = null;
             var bytes = new byte[sizeof(long)];
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             int misses = 0;
             while (!cancel.IsCancellationRequested)
             {
-                cpu.Update();
-                package ??= cpu.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
+                cpu?.Update();
+                package ??= cpu?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
                     s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase));
                 var temp = package?.Value;
                 long word = 0;
@@ -99,7 +105,7 @@ sealed class ThermalService : ServiceBase
                     await output.WriteAsync(bytes, timeout.Token);
                     timeout.CancelAfter(Timeout.Infinite);
                 }
-                if (misses >= 5) return 3;
+                if (output == null && misses >= 5) return 3;
                 await Task.Delay(1000, cancel);
             }
             return 0;

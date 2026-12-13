@@ -85,14 +85,14 @@ pub fn notify(bar: HWND, message: &str) {
         MessageBoxW(
             bar,
             text.as_ptr(),
-            w!("Pulse Rust"),
+            crate::APP_TITLE,
             MB_OK | MB_ICONINFORMATION,
         );
     }
 }
 
 pub fn temperature_action(bar: HWND) {
-    if crate::thermal::status() != crate::thermal::Status::Missing {
+    if cfg!(feature = "store") || crate::thermal::status() != crate::thermal::Status::Missing {
         crate::thermal::retry();
         return;
     }

@@ -1,10 +1,10 @@
-# Windows Stats · Pulse Rust 0.13.0
+# Windows Stats · Pulse Rust 0.14.0
 
 面向 Windows 11 x64 的轻量任务栏监控工具。Rust 主程序使用 Win32 绘制状态条和详情面板。支持 CPU、内存、GPU、磁盘、网络、电池和 CPU 封装温度。
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest) 下载以 `win-x64.zip` 结尾的文件，核对同名 `.sha256` 校验文件后完整解压，运行 `Pulse-Rust.exe`。首次使用封装温度时从 CPU 面板安装温度服务。主程序和安装包未签名。已安装 0.10.0 服务的用户可继续使用，升级主程序前请先右键退出。
+从 [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest) 下载以 `win-x64.zip` 结尾的文件，核对同名 `.sha256` 校验文件后完整解压，运行 `Pulse-Rust.exe`。首次使用封装温度时从 CPU 面板安装温度服务。主程序和安装包未签名。旧版服务可以继续测温。使用进程网速前请右键退出主程序，再安装 0.14.0 或更高版本的服务。
 
 自行编译请在 Windows 上安装 Rust stable（`x86_64-pc-windows-msvc`）、MSVC 链接器及 Windows SDK，并在项目根目录用 PowerShell 7 构建。
 
@@ -44,7 +44,7 @@
 | 内存 | 汇总 Windows 分页文件的已用量与总量。提交占比按已提交量除以提交上限计算。「压缩进程驻留」是 Windows Memory Compression 进程的专用工作集。「低内存警报」依据 Windows 的低内存通知，不能与 macOS 内存压力百分比换算。 |
 | GPU | 使用 Windows GPU 性能计数器。圆环取所有适配器中最忙的单个引擎。同类引擎仅显示最高值，同名进程先按具体引擎合计，再取最忙引擎，最多显示五项。专用和共享 GPU 内存为各适配器对应计数器的合计。仅负载保留历史。驱动未提供计数器时显示「—」。 |
 | 磁盘 | 按物理磁盘列出型号。受支持的 NVMe 设备显示温度、警告、厂商估算的磨损比例和累计读写量。磨损值可能超过 100%。其他设备尝试读取系统温度和健康状态。硬件信息缓存 30 秒。进程 I/O 排名包含文件、网络和其他设备的数据传输。 |
-| 网络 | 显示联网状态及已建立的 IPv4、IPv6 TCP 连接数，排除回环连接。按同名进程汇总连接数并列出前五项，连接数不能用于推算进程网速。各活动物理接口分别显示实时下载、上传和链路速率。新连接或重置的计数器需两次有效采样。本机 IPv4 和物理地址默认遮挡，点击「显示地址」可临时查看，切换指标或关闭面板后重新隐藏。分享截图时仍需检查进程名和接口名称。 |
+| 网络 | 显示联网状态及已建立的 IPv4、IPv6 TCP 连接数，排除回环连接。展开经典网络面板后，0.14.0 服务按当前会话的 TCP、UDP 收发字节统计实时网速。合并同名进程，按收发总速率列出前五项。缺少服务或尚未收到有效速率时回退到 TCP 连接数。各活动物理接口分别显示实时下载、上传和链路速率。新连接或重置的计数器需两次有效采样。本机 IPv4 和物理地址默认遮挡，点击「显示地址」可临时查看，切换指标或关闭面板后重新隐藏。分享截图时仍需检查进程名和接口名称。 |
 | 电池 | 充电时按剩余待充容量和当前功率估算充满时间，限充和后段降速可能影响结果。放电时优先使用系统提供的剩余时间。另查询首个系统电池的设计容量、满充与设计容量比、循环次数、电压、估算电流和温度。详情缓存 3 秒。电流按功率绝对值与电压估算。电池容量比不能用来预测剩余寿命。 |
 
 读数取决于硬件、驱动和权限。缺少读数时显示提示、短横线或省略该项。CPU 温度依赖已安装的采集服务。
@@ -82,7 +82,8 @@ cargo run --locked
 | src/details.rs | 按需读取进程计数器和盘符容量 |
 | src/details/system.rs | CPU 分组、分页文件和本机网络接口 |
 | src/details/gpu.rs | GPU 性能计数器读取与引擎、进程排名 |
-| src/details/network.rs | Windows 联网状态、TCP 连接统计及进程排名 |
+| src/details/network.rs、traffic.rs | Windows 联网状态、TCP 连接统计、进程实时速率与排名 |
+| sensor-bridge/NetworkTrace.cs、Traffic.cs | 实时 ETW 订阅、限量聚合和会话过滤 |
 | src/details/gateway.rs | 本地网关选择、测试与延迟统计 |
 | src/hardware.rs | 电池、存储设备和 NVMe 健康日志只读查询 |
 | src/material.rs | 壁纸取色与面板背景绘制 |
@@ -95,3 +96,7 @@ cargo run --locked
 完整构建后运行 `.\scripts\package.ps1` 可生成带快速指南、第三方声明和 SHA-256 校验文件的发布包。GitHub Actions 对 main 的推送执行 Windows 构建及校验。仅推送与 Cargo.toml 版本相符的 v 前缀标签时发布 Release。
 
 后续修改指标时同步检查 Metric、ALL、布局宽度、采样值与菜单映射。新增平台调用将 unsafe 限制在 Windows 接口附近，并确保资源回收。UI 线程不做硬件枚举或阻塞式采样。
+
+## Microsoft Store 开发版
+
+商店版名为 Pulse Metrics。[MSIX 构建和验证说明](docs/Store.md)包含独立服务配置、测试方法和待核实的商店权限。

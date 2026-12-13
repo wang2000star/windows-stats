@@ -2,9 +2,10 @@ Pulse Rust  ·  Windows 11 x64
 https://github.com/wang2000star/windows-stats
 
 1. 将 ZIP 完整解压到固定目录。双击 Pulse-Rust.exe，主程序以普通权限运行。
-2. 首次使用 CPU 温度时，点击 CPU 面板的「安装温度服务」，或双击同目录 Pulse.Thermal.msi，确认 Windows 管理员提示。已安装 0.10.0 温度服务可继续使用。
+2. 首次使用 CPU 温度时，点击 CPU 面板的「安装温度服务」，或双击同目录 Pulse.Thermal.msi，确认 Windows 管理员提示。旧版服务仍可测温。升级到 0.14.0 请先退出主程序，再运行新版 MSI。
 3. 左键点击任务栏指标展开详情，滚轮上下浏览，Esc 收起。右键可更改样式、位置、显示项目、登录启动或退出。
    在「显示项目」中勾选「图形处理器」，点击 GPU 可查看最忙引擎、显存与进程排名。
+   网络详情展开时，新服务按秒统计当前会话进程的 TCP 和 UDP 下载、上传，排除回环。未连接新版服务时显示 TCP 连接数。
 4. 升级前请先右键退出，再替换文件。设置位于 %LOCALAPPDATA%\PulseRust\settings.json。
 5. 卸载前关闭 Pulse 的登录启动并退出程序。通过 Windows「已安装的应用」卸载「Pulse CPU 温度采集」，再移除解压目录。
 

@@ -5,7 +5,7 @@ use std::{
     io::Read,
     os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
     ptr::null,
-    sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed},
+    sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed},
     thread,
     time::Duration,
 };
@@ -17,6 +17,27 @@ use windows_sys::{
     },
     core::w,
 };
+
+static SERVICE_PID: AtomicU32 = AtomicU32::new(0);
+
+pub(crate) fn network_pipe() -> Option<File> {
+    let expected = SERVICE_PID.load(Relaxed);
+    if expected == 0 {
+        return None;
+    }
+    let file = OpenOptions::new()
+        .read(true)
+        .security_qos_flags(SECURITY_ANONYMOUS)
+        .open(if cfg!(feature = "store") {
+            r"\\.\pipe\Store.PulseRust.Net.v1"
+        } else {
+            r"\\.\pipe\PulseRust.Net.v1"
+        })
+        .ok()?;
+    let mut pid = 0;
+    let ok = unsafe { GetNamedPipeServerProcessId(file.as_raw_handle(), &mut pid) };
+    (ok != 0 && pid == expected).then_some(file)
+}
 
 static READING: AtomicU64 = AtomicU64::new(0);
 static RETRY: AtomicBool = AtomicBool::new(false);
@@ -65,7 +86,11 @@ fn connect() -> Result<File, Status> {
         let scm = Handle(scm);
         let h = OpenServiceW(
             scm.0,
-            w!("PulseRustThermal"),
+            if cfg!(feature = "store") {
+                w!("PulseRustStoreSensors")
+            } else {
+                w!("PulseRustThermal")
+            },
             SERVICE_START | SERVICE_QUERY_STATUS,
         );
         if h.is_null() {
@@ -103,12 +128,17 @@ fn connect() -> Result<File, Status> {
             if let Ok(file) = OpenOptions::new()
                 .read(true)
                 .security_qos_flags(SECURITY_ANONYMOUS)
-                .open(r"\\.\pipe\PulseRust.Cpu.v2")
+                .open(if cfg!(feature = "store") {
+                    r"\\.\pipe\Store.PulseRust.Cpu.v2"
+                } else {
+                    r"\\.\pipe\PulseRust.Cpu.v2"
+                })
             {
                 let mut pid = 0;
                 if unsafe { GetNamedPipeServerProcessId(file.as_raw_handle(), &mut pid) } != 0
                     && pid == info.dwProcessId
                 {
+                    SERVICE_PID.store(pid, Relaxed);
                     return Ok(file);
                 }
                 return Err(Status::Failed);
@@ -135,6 +165,7 @@ fn stream(mut pipe: File) -> Status {
             Relaxed,
         );
     }
+    SERVICE_PID.store(0, Relaxed);
     READING.store(0, Relaxed);
     if missing {
         Status::NoSensor

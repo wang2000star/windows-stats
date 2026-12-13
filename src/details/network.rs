@@ -17,6 +17,7 @@ pub struct Network {
     pub connections: String,
     pub processes: Rows,
     pub partial: bool,
+    pub speeds: Option<super::traffic::Report>,
 }
 
 fn connectivity() -> &'static str {
@@ -120,11 +121,11 @@ fn rank(counts: HashMap<u32, usize>, mut names: HashMap<u32, String>) -> Rows {
         .collect()
 }
 
-pub fn read() -> Network {
+pub(super) fn read(speeds: Option<super::traffic::Report>) -> Network {
     let mut counts = HashMap::new();
     let v4 = read_table(AF_INET, &mut counts);
     let v6 = read_table(AF_INET6, &mut counts);
-    let names = super::process_names(&counts);
+
     let total = counts.values().sum::<usize>();
     let connections = match (v4, v6) {
         (false, false) => "不可用".into(),
@@ -135,7 +136,13 @@ pub fn read() -> Network {
     Network {
         status: connectivity(),
         connections,
-        processes: rank(counts, names),
+        processes: if speeds.is_some() {
+            vec![]
+        } else {
+            let names = super::process_names(&counts);
+            rank(counts, names)
+        },
+        speeds,
         partial: !v4 || !v6,
     }
 }
@@ -159,7 +166,7 @@ mod tests {
     #[test]
     #[ignore = "local Windows connection table"]
     fn local_connections() {
-        let n = read();
+        let n = read(None);
         println!("{} {} rows: {}", n.status, n.connections, n.processes.len());
         assert!(!n.partial);
     }

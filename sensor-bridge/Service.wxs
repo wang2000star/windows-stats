@@ -16,7 +16,7 @@
       <Component Id="Service" Guid="B717AE06-FB8D-471E-8571-177E002141C1" Bitness="always64">
         <File Id="ServiceExe" Source="$(var.Payload)\Pulse.Thermal.exe" KeyPath="yes"/>
         <ServiceInstall Id="Thermal" Name="PulseRustThermal" DisplayName="Pulse CPU 温度采集"
-                        Description="Pulse 运行时读取 CPU 封装温度，客户端断开后停止。"
+                        Description="读取 CPU 封装温度，网络面板展开时汇总本会话进程网速。客户端断开后停止。"
                         Type="ownProcess" Start="demand" ErrorControl="normal"
                         Account="LocalSystem" Arguments="--service" Vital="yes">
           <PermissionEx Id="LocalReaders" Sddl="D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;LCRP;;;IU)" />

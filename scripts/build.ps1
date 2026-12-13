@@ -1,4 +1,4 @@
-param([switch] $WithThermal, [string] $Destination = '发布\Pulse-Rust')
+param([switch] $WithThermal, [string] $Destination = '发布\Pulse-Rust',[string]$ServiceOutput)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
@@ -16,7 +16,7 @@ try {
     $dest = [IO.Path]::GetFullPath($Destination, (Get-Location).Path)
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     if ($WithThermal) {
-        & .\scripts\build-thermal.ps1 -Destination $dest
+        & .\scripts\build-thermal.ps1 -Destination $dest -ServiceOutput $ServiceOutput
         Copy-Item -LiteralPath 'scripts\Temperature.ps1' -Destination $dest -Force
     }
     Copy-Item -LiteralPath 'target\release\pulse-rs.exe' -Destination "$dest\Pulse-Rust.exe" -Force
