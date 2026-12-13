@@ -8,7 +8,11 @@ use std::{
     time::{Duration, Instant},
 };
 use windows_sys::{
-    Win32::{Storage::FileSystem::*, System::Performance::*},
+    Win32::{
+        Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+        Storage::FileSystem::*,
+        System::{Diagnostics::ToolHelp::*, Performance::*},
+    },
     core::w,
 };
 
@@ -20,14 +24,42 @@ pub fn select(m: Option<Metric>, extended: bool) {
     PANEL.store(m.map_or(u8::MAX, |m| m as u8 | flag), Ordering::Relaxed);
 }
 
-pub fn needs_performance() -> bool {
-    let id = PANEL.load(Ordering::Relaxed);
-    [Metric::Cpu, Metric::Memory]
-        .iter()
-        .any(|&m| id == (m as u8 | EXTENDED))
+pub(crate) fn process_names<T>(counts: &HashMap<u32, T>) -> HashMap<u32, String> {
+    let mut result = HashMap::new();
+    if counts.is_empty() {
+        return result;
+    }
+    // A process snapshot supplies just the display name. Do not open other processes.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return result;
+        }
+        let mut p = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut ok = Process32FirstW(snap, &mut p);
+        while ok != 0 {
+            if counts.contains_key(&p.th32ProcessID) {
+                let name = String::from_utf16_lossy(
+                    p.szExeFile.split(|&c| c == 0).next().unwrap_or_default(),
+                );
+                result.insert(
+                    p.th32ProcessID,
+                    name.strip_suffix(".exe").unwrap_or(&name).to_owned(),
+                );
+            }
+            ok = Process32NextW(snap, &mut p);
+        }
+        CloseHandle(snap);
+    }
+    result
 }
 
 pub mod gateway;
+pub(crate) mod gpu;
+pub(crate) use system::interfaces;
 mod network;
 mod system;
 use crate::{
@@ -36,11 +68,27 @@ use crate::{
 };
 #[derive(Default, Clone)]
 pub struct Details {
+    pub gpu: gpu::Summary,
     pub network: Option<network::Network>,
+    pub extended: bool,
     pub metric: Option<Metric>,
     pub rows: Rows,
     pub extra: Rows,
     pub io: Rows,
+}
+impl Details {
+    // Both sensors and the panel reader use the same selection for a tick.
+    pub fn current() -> Self {
+        let id = PANEL.load(Ordering::Relaxed);
+        Self {
+            metric: crate::model::ALL.get((id & !EXTENDED) as usize).copied(),
+            extended: id != u8::MAX && id & EXTENDED != 0,
+            ..Default::default()
+        }
+    }
+    pub fn showing(&self, m: Metric) -> bool {
+        self.extended && self.metric == Some(m)
+    }
 }
 #[derive(Default)]
 pub struct Reader {
@@ -61,14 +109,9 @@ fn cached(slot: &mut Option<(Instant, Rows)>, seconds: u64, read: impl FnOnce() 
     rows
 }
 impl Reader {
-    pub fn read(&mut self, sample: &Sample) -> Details {
-        let id = PANEL.load(Ordering::Relaxed);
-        let extended = id & EXTENDED != 0;
-        let metric = crate::model::ALL.get((id & !EXTENDED) as usize).copied();
-        let mut info = Details {
-            metric,
-            ..Default::default()
-        };
+    pub fn read(&mut self, sample: &Sample, mut info: Details) -> Details {
+        let metric = info.metric;
+        let extended = info.extended;
         if matches!(metric, Some(Metric::Cpu | Metric::Memory))
             || (extended && metric == Some(Metric::Disk))
         {
@@ -111,8 +154,9 @@ impl Reader {
                 let mut n = network::read();
                 info.rows = std::mem::take(&mut n.processes);
                 info.network = Some(n);
-                system::network()
+                return info;
             }
+            Some(Metric::Gpu) => return info,
             Some(Metric::Disk) => cached(&mut self.health, 30, hardware::disks),
             _ => vec![],
         };

@@ -8,10 +8,7 @@ use std::{
     ptr::null_mut,
 };
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, INVALID_HANDLE_VALUE},
-    NetworkManagement::IpHelper::*,
-    Networking::WinSock::*,
-    System::Diagnostics::ToolHelp::*,
+    Foundation::ERROR_INSUFFICIENT_BUFFER, NetworkManagement::IpHelper::*, Networking::WinSock::*,
 };
 
 #[derive(Clone, Default)]
@@ -39,39 +36,6 @@ fn connectivity() -> &'static str {
     } else {
         "未知"
     }
-}
-
-fn process_names(counts: &HashMap<u32, usize>) -> HashMap<u32, String> {
-    let mut result = HashMap::new();
-    if counts.is_empty() {
-        return result;
-    }
-    // A process snapshot supplies just the display name. Do not open other processes.
-    unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snap == INVALID_HANDLE_VALUE {
-            return result;
-        }
-        let mut p = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut ok = Process32FirstW(snap, &mut p);
-        while ok != 0 {
-            if counts.contains_key(&p.th32ProcessID) {
-                let name = String::from_utf16_lossy(
-                    p.szExeFile.split(|&c| c == 0).next().unwrap_or_default(),
-                );
-                result.insert(
-                    p.th32ProcessID,
-                    name.strip_suffix(".exe").unwrap_or(&name).to_owned(),
-                );
-            }
-            ok = Process32NextW(snap, &mut p);
-        }
-        CloseHandle(snap);
-    }
-    result
 }
 
 fn read_table(family: ADDRESS_FAMILY, counts: &mut HashMap<u32, usize>) -> bool {
@@ -160,7 +124,7 @@ pub fn read() -> Network {
     let mut counts = HashMap::new();
     let v4 = read_table(AF_INET, &mut counts);
     let v6 = read_table(AF_INET6, &mut counts);
-    let names = process_names(&counts);
+    let names = super::process_names(&counts);
     let total = counts.values().sum::<usize>();
     let connections = match (v4, v6) {
         (false, false) => "不可用".into(),

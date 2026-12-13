@@ -1,5 +1,6 @@
 //! Windows counters live entirely on the sampler thread. No UI handles cross threads.
 mod averages;
+use crate::details::{Details, gpu};
 use crate::model::{Drive, Metric, Performance, Power as BatteryReading, Sample, Settings, Style};
 use std::{
     collections::HashMap,
@@ -40,6 +41,7 @@ const STATS: u8 = 8;
 const CLOCK: u8 = 16;
 const VOLUME: u8 = 32;
 const CORES: u8 = 64;
+const GPU_DETAILS: u8 = 128;
 static ENABLED: AtomicU8 = AtomicU8::new(GPU | DISK | BATTERY | STATS | CLOCK | VOLUME | CORES);
 pub fn configure(s: &Settings) {
     let order = &s.order;
@@ -82,6 +84,9 @@ pub fn active_link(row: &MIB_IF_ROW2) -> bool {
         == HARDWARE_INTERFACE
         && row.OperStatus == IfOperStatusUp
         && matches!(row.Type, IF_TYPE_ETHERNET_CSMACD | IF_TYPE_IEEE80211)
+}
+fn link_delta(old: Option<&[u64; 2]>, totals: [u64; 2]) -> [Option<u64>; 2] {
+    std::array::from_fn(|k| totals[k].checked_sub(old?[k]))
 }
 fn ticks(t: FILETIME) -> u64 {
     (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)
@@ -152,7 +157,8 @@ impl Sensors {
             }
         }
     }
-    fn network(&mut self, s: &mut Sample) {
+    fn network(&mut self, s: &mut Sample, panel: &mut Details) {
+        let details = panel.showing(Metric::Network);
         let mut table = null_mut();
         // SAFETY: the OS owns a variable-length array until FreeMibTable.
         unsafe {
@@ -165,6 +171,12 @@ impl Sensors {
             );
             let now = Instant::now();
             let mut current = HashMap::new();
+            let mut rates = HashMap::new();
+            let interval = self
+                .net
+                .as_ref()
+                .map(|(t, _)| now.duration_since(*t).as_secs_f64())
+                .filter(|dt| *dt > 0.);
             let mut bytes = [0.0; 2];
             for row in rows {
                 // Only count physical interfaces. Filter and virtual adapters can
@@ -177,28 +189,33 @@ impl Sensors {
                 s.wired |= row.Type == IF_TYPE_ETHERNET_CSMACD;
                 let totals = [row.InOctets, row.OutOctets];
                 current.insert(id, totals);
-                if let Some(old) = self.net.as_ref().and_then(|(_, m)| m.get(&id)) {
-                    for k in 0..2 {
-                        bytes[k] += totals[k].saturating_sub(old[k]) as f64;
-                    }
+                let old = self.net.as_ref().and_then(|(_, m)| m.get(&id));
+                let delta = link_delta(old, totals);
+                for k in 0..2 {
+                    bytes[k] += delta[k].unwrap_or(0) as f64;
                 }
+                if details {
+                    let per_link = delta.map(|n| Some(n? as f64 / interval?));
+                    rates.insert(row.InterfaceIndex, per_link);
+                }
+            }
+            if details {
+                panel.extra = crate::details::interfaces(rows, &rates);
             }
             FreeMibTable(table.cast());
             s.link_count = current.len();
             s.network_ok = true;
-            if let Some((prev, _)) = self.net.replace((now, current)) {
-                let dt = now.duration_since(prev).as_secs_f64();
-                if dt > 0.0 {
-                    s.net = bytes.map(|b| Some(b / dt));
-                    for (sum, n) in self.traffic.iter_mut().zip(bytes) {
-                        *sum += n;
-                    }
-                    s.traffic = self.traffic;
+            self.net = Some((now, current));
+            if let Some(dt) = interval {
+                s.net = bytes.map(|b| Some(b / dt));
+                for (sum, n) in self.traffic.iter_mut().zip(bytes) {
+                    *sum += n;
                 }
             }
+            s.traffic = self.traffic;
         }
     }
-    pub fn sample(&mut self) -> Sample {
+    pub fn sample(&mut self, panel: &mut Details) -> Sample {
         let now_ms = unsafe { GetTickCount64() };
         let mut now = windows_sys::Win32::Foundation::SYSTEMTIME::default();
         unsafe {
@@ -226,7 +243,7 @@ impl Sensors {
         } else {
             self.core_ticks.clear();
         }
-        self.network(&mut s);
+        self.network(&mut s, panel);
         if enabled & VOLUME != 0 {
             if self
                 .volume
@@ -240,7 +257,7 @@ impl Sensors {
             s.battery = battery();
         }
         if enabled & STATS != 0 {
-            let active = crate::details::needs_performance();
+            let active = panel.showing(Metric::Cpu) || panel.showing(Metric::Memory);
             let now = Instant::now();
             s.performance = self.system_snapshot(now, active, || performance(s.clock));
         } else {
@@ -253,8 +270,12 @@ impl Sensors {
         } else {
             self.averages = None;
         }
-        self.counters.configure(enabled & (GPU | DISK));
-        self.counters.collect(&mut s);
+        let mut counters = enabled & (GPU | DISK);
+        if counters & GPU != 0 && panel.showing(Metric::Gpu) {
+            counters |= GPU_DETAILS;
+        }
+        self.counters.configure(counters);
+        self.counters.collect(&mut s, panel);
         s
     }
 
@@ -404,6 +425,8 @@ struct Counters {
     read: PDH_HCOUNTER,
     write: PDH_HCOUNTER,
     gpu: PDH_HCOUNTER,
+    dedicated: PDH_HCOUNTER,
+    shared: PDH_HCOUNTER,
     buffer: Vec<u64>,
 }
 impl Counters {
@@ -449,6 +472,16 @@ impl Counters {
                 &mut self.gpu,
                 w!("\\GPU Engine(*)\\Utilization Percentage"),
             );
+            update(
+                GPU_DETAILS,
+                &mut self.dedicated,
+                w!("\\GPU Adapter Memory(*)\\Dedicated Usage"),
+            );
+            update(
+                GPU_DETAILS,
+                &mut self.shared,
+                w!("\\GPU Adapter Memory(*)\\Shared Usage"),
+            );
             if enabled & GPU == 0 {
                 self.buffer = Vec::new();
             }
@@ -465,7 +498,7 @@ impl Drop for Counters {
     }
 }
 impl Counters {
-    fn collect(&mut self, s: &mut Sample) {
+    fn collect(&mut self, s: &mut Sample, panel: &mut Details) {
         if self.query.is_null() || unsafe { PdhCollectQueryData(self.query) } != 0 {
             return;
         }
@@ -484,67 +517,15 @@ impl Counters {
                 }
             }
         });
-        s.gpu = self.gpu_peak();
-    }
-    fn gpu_peak(&mut self) -> Option<f64> {
-        if self.gpu.is_null() {
-            return None;
-        }
-        let mut size = (self.buffer.len() * 8) as u32;
-        let mut num = 0;
-        // SAFETY: aligned storage stays allocated while the returned item/name pointers are in use.
-        unsafe {
-            let mut status = PdhGetFormattedCounterArrayW(
-                self.gpu,
-                PDH_FMT_DOUBLE,
-                &mut size,
-                &mut num,
-                if self.buffer.is_empty() {
-                    null_mut()
-                } else {
-                    self.buffer.as_mut_ptr().cast()
-                },
-            );
-            if status == PDH_MORE_DATA && size < 16 * 1024 * 1024 {
-                self.buffer.resize(size.div_ceil(8) as usize + 2048, 0);
-                size = (self.buffer.len() * 8) as u32;
-                status = PdhGetFormattedCounterArrayW(
-                    self.gpu,
-                    PDH_FMT_DOUBLE,
-                    &mut size,
-                    &mut num,
-                    self.buffer.as_mut_ptr().cast(),
-                );
-            }
-            if status != 0
-                || num == 0
-                || num as usize > self.buffer.len() * 8 / size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>()
-            {
-                return None;
-            }
-            let items = std::slice::from_raw_parts(
-                self.buffer.as_ptr().cast::<PDH_FMT_COUNTERVALUE_ITEM_W>(),
-                num as usize,
-            );
-            let mut totals = HashMap::new();
-            for item in items {
-                if item.FmtValue.CStatus > 1 || item.szName.is_null() {
-                    continue;
-                }
-                let mut len = 0;
-                while *item.szName.add(len) != 0 {
-                    len += 1;
-                }
-                let name = std::slice::from_raw_parts(item.szName, len);
-                let Some(pos) = name.windows(5).position(|a| a == b"luid_".map(u16::from)) else {
-                    continue;
-                };
-                *totals.entry(&name[pos..]).or_insert(0.0) += item.FmtValue.Anonymous.doubleValue;
-            }
-            totals
-                .into_values()
-                .reduce(f64::max)
-                .map(|n| n.clamp(0., 100.))
+        let detail = self.enabled & GPU_DETAILS != 0;
+        s.gpu = gpu::collect(
+            self.gpu,
+            &mut self.buffer,
+            detail.then_some((&mut panel.gpu, &mut panel.rows)),
+        );
+        if detail {
+            panel.gpu.shared = gpu::memory(self.shared, &mut self.buffer);
+            panel.gpu.dedicated = gpu::memory(self.dedicated, &mut self.buffer);
         }
     }
 }
@@ -580,10 +561,10 @@ mod tests {
                     "processor" => reader.processor(&mut s),
                     "cores" => reader.cores(&mut s),
                     "frequency" => s.mhz = frequency(&mut s.core_mhz),
-                    "network" => reader.network(&mut s),
+                    "network" => reader.network(&mut s, &mut Details::default()),
                     "battery" => s.battery = battery(),
                     "performance" => s.performance = performance(s.clock),
-                    _ => reader.counters.collect(&mut s),
+                    _ => reader.counters.collect(&mut s, &mut Details::default()),
                 }
                 times.push(before.elapsed());
                 std::hint::black_box(&s);
@@ -626,11 +607,39 @@ mod tests {
         assert!(r.system_snapshot(at(12), true, || None).is_none());
     }
     #[test]
+    #[ignore = "requires local WDDM GPU performance counters"]
+    fn live_gpu_panel() {
+        let mut counters = Counters::default();
+        counters.configure(GPU | GPU_DETAILS);
+        let mut sample = Sample::default();
+        counters.collect(&mut sample, &mut Details::default());
+        std::thread::sleep(Duration::from_secs(1));
+        let mut panel = Details::default();
+        counters.collect(&mut sample, &mut panel);
+        println!(
+            "GPU {:?}, engines {:?}, dedicated {:?}, shared {:?}, processes {}",
+            sample.gpu,
+            panel.gpu.engines,
+            panel.gpu.dedicated,
+            panel.gpu.shared,
+            panel.rows.len()
+        );
+        assert_eq!(sample.gpu, panel.gpu.engines.first().map(|e| e.1));
+        assert!(sample.gpu.is_some() && panel.gpu.shared.is_some());
+        counters.configure(GPU);
+        let mut closed = Details::default();
+        counters.collect(&mut sample, &mut closed);
+        assert!(closed.gpu.engines.is_empty() && closed.rows.is_empty());
+        assert!(counters.dedicated.is_null() && counters.shared.is_null());
+    }
+    #[test]
     fn hidden_counters_release_resources() {
         let mut c = Counters::default();
         c.configure(0);
         assert!(c.query.is_null());
+        c.configure(GPU | DISK | GPU_DETAILS);
         c.configure(GPU | DISK);
+        assert!(c.dedicated.is_null() && c.shared.is_null());
         let read = c.read;
         c.buffer.resize(2048, 0);
         c.configure(DISK);
@@ -641,6 +650,15 @@ mod tests {
         assert!(c.read.is_null() && c.write.is_null());
         c.configure(0);
         assert!(c.query.is_null() && c.gpu.is_null());
+    }
+    #[test]
+    fn link_reset_never_generates_a_rate_spike() {
+        assert_eq!(link_delta(None, [30000, 1200]), [None, None]);
+        assert_eq!(
+            link_delta(Some(&[234, 90]), [234, 190]),
+            [Some(0), Some(100)]
+        );
+        assert_eq!(link_delta(Some(&[u64::MAX, 90]), [23, 94]), [None, Some(4)]);
     }
     #[test]
     fn counter_deltas() {

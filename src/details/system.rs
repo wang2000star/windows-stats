@@ -150,19 +150,14 @@ fn speed(bps: u64) -> String {
     }
 }
 
-pub(super) fn network() -> Rows {
+pub(crate) fn interfaces(
+    links: &[MIB_IF_ROW2],
+    rates: &std::collections::HashMap<u32, [Option<f64>; 2]>,
+) -> Rows {
     let mut result = Rows::new();
-    let mut table = null_mut();
     let mut addresses = null_mut();
-    // Read only local interface data. Both variable-length tables stay live through iteration.
+    // Use the same interface snapshot as the overall rate, while the table is live.
     unsafe {
-        if GetIfTable2(&mut table) != 0 || table.is_null() {
-            return result;
-        }
-        let links = std::slice::from_raw_parts(
-            std::ptr::addr_of!((*table).Table).cast::<MIB_IF_ROW2>(),
-            (*table).NumEntries as usize,
-        );
         let ips = if GetUnicastIpAddressTable(AF_INET, &mut addresses) == 0 && !addresses.is_null()
         {
             std::slice::from_raw_parts(
@@ -172,10 +167,16 @@ pub(super) fn network() -> Rows {
         } else {
             &[]
         };
-        for row in links.iter().filter(|r| crate::sensors::active_link(r)) {
+        for row in links {
+            let Some(rates) = rates.get(&row.InterfaceIndex) else {
+                continue;
+            };
             let alias =
                 String::from_utf16_lossy(row.Alias.split(|v| *v == 0).next().unwrap_or_default());
             result.push(("接口".into(), alias));
+            let [down, up] =
+                rates.map(|rate| crate::model::value(crate::model::Metric::Network, rate, false));
+            result.push(("实时 ↓ / ↑".into(), format!("{down} / {up}")));
             result.push((
                 "链路 ↓ / ↑".into(),
                 format!(
@@ -208,7 +209,6 @@ pub(super) fn network() -> Rows {
         if !addresses.is_null() {
             FreeMibTable(addresses.cast());
         }
-        FreeMibTable(table.cast());
     }
     result
 }

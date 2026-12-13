@@ -10,6 +10,18 @@ const GREEN: u32 = 0x37ce68;
 const ORANGE: u32 = 0xff993e;
 const TEMP_BOX: [i32; 4] = [167, 50, 151, 36];
 const GATEWAY_BUTTON: [i32; 4] = [232, 480, 86, 24];
+const ADDRESSES_BUTTON: [i32; 4] = [232, 706, 86, 24];
+pub fn addresses_hit(x: i32, y: i32) -> bool {
+    let [l, t, w, h] = ADDRESSES_BUTTON;
+    (l..l + w).contains(&x) && (t..t + h).contains(&y)
+}
+fn address_value<'a>(show: bool, key: &str, value: &'a str) -> &'a str {
+    if !show && matches!(key, "本机 IPv4" | "物理地址") && value != "—" {
+        "••••••"
+    } else {
+        value
+    }
+}
 pub fn gateway_hit(x: i32, y: i32) -> bool {
     let [l, t, w, h] = GATEWAY_BUTTON;
     (l..l + w).contains(&x) && (t..t + h).contains(&y)
@@ -31,14 +43,15 @@ fn temp_stats(h: &History) -> Option<String> {
 }
 
 pub fn classic_height(style: Style, m: Metric) -> Option<i32> {
-    if style != Style::Classic && m != Battery {
+    if style != Style::Classic && !matches!(m, Battery | Gpu) {
         return None;
     }
     match m {
         Cpu => Some(746),
         Memory => Some(692),
         Disk => Some(800),
-        Network => Some(842),
+        Gpu => Some(618),
+        Network => Some(865),
         Battery => Some(646),
         _ => None,
     }
@@ -49,7 +62,7 @@ pub fn content_height(style: Style, m: Metric, d: &Details) -> Option<i32> {
         Cpu => 2,
         Memory => 3,
         Disk => 6,
-        Network => 4,
+        Network => 5,
         Battery => 6,
         _ => 0,
     };
@@ -237,7 +250,7 @@ impl Canvas {
             );
             self.text(
                 [30, 86, 112, 40],
-                &if m == Cpu {
+                &if matches!(m, Cpu | Gpu) {
                     percent(level.map(|n| (n * 10.).round() / 10.))
                 } else {
                     value(Cpu, level, false)
@@ -248,6 +261,32 @@ impl Canvas {
             );
         };
         match m {
+            Gpu => {
+                ring(s.gpu, &[(s.gpu.unwrap_or_default(), blue)]);
+                if v.scrub.is_some() {
+                    self.stat(172, 68, "最忙引擎占用", &percent(s.gpu));
+                    self.stat(
+                        172,
+                        110,
+                        "采样时间",
+                        &format!("{:02}:{:02}:{:02}", s.clock[0], s.clock[1], s.clock[2]),
+                    );
+                } else {
+                    let g = &v.details.gpu;
+                    let busy = g.engines.first().filter(|(_, n)| *n > 0.).map_or(
+                        if s.gpu == Some(0.) { "空闲" } else { "—" },
+                        |(n, _)| n.as_str(),
+                    );
+                    self.stat(172, 53, "最忙引擎", busy);
+                    self.stat(
+                        172,
+                        89,
+                        "专用 GPU 内存",
+                        &or_dash(g.dedicated, details::size),
+                    );
+                    self.stat(172, 125, "共享 GPU 内存", &or_dash(g.shared, details::size));
+                }
+            }
             Cpu => {
                 let kernel = s.kernel.unwrap_or_default();
                 ring(
@@ -605,7 +644,13 @@ impl Canvas {
                 self.ink
             };
             self.text([19, top, split - 22, 22], key, 1, self.ink, DT_LEFT);
-            self.text([split, top, 317 - split, 22], val, 1, color, DT_RIGHT);
+            self.text(
+                [split, top, 317 - split, 22],
+                address_value(v.addresses, key, val),
+                1,
+                color,
+                DT_RIGHT,
+            );
         }
     }
     fn gateway_quality(&self, v: &View) {
@@ -666,6 +711,7 @@ impl Canvas {
         self.icon(Icon::Metric(m), 17, 13, 18, self.dim);
         let title = match m {
             Cpu => "CPU",
+            Gpu => "GPU",
             Memory => "内存",
             Disk => "磁盘",
             _ => m.name(),
@@ -694,6 +740,52 @@ impl Canvas {
             format!("{h:02}:{m:02}:{sec:02}")
         });
         match m {
+            Gpu => {
+                self.section(296, "各类引擎 · 最高占用");
+                let engines = &v.details.gpu.engines;
+                if v.scrub.is_some() || engines.is_empty() {
+                    let label = if v.scrub.is_some() {
+                        "移出图表可查看当前引擎"
+                    } else if v.details.metric != Some(Gpu) {
+                        "正在读取…"
+                    } else {
+                        "暂无引擎数据"
+                    };
+                    self.text([18, 362, 300, 28], label, 1, self.dim, DT_CENTER);
+                } else {
+                    for (i, (name, n)) in engines.iter().enumerate() {
+                        let y = 322 + i as i32 * 25;
+                        let w = (145. * n / 100.).round() as i32;
+                        self.text([18, y, 86, 22], name, 1, self.ink, DT_LEFT);
+                        self.pill([108, y + 8, 145, 7], 3, self.line);
+                        if *n > 0. {
+                            self.pill(
+                                [108, y + 8, w.max(2), 7],
+                                3,
+                                if i == 0 { blue } else { 0x16bfcb },
+                            );
+                        }
+                        self.text([255, y, 62, 22], &percent(Some(*n)), 1, self.ink, DT_RIGHT);
+                    }
+                }
+                let title = "高占用进程 · GPU";
+                if v.scrub.is_none() && v.details.metric == Some(Gpu) && v.details.rows.is_empty() {
+                    self.section(454, title);
+                    self.text(
+                        [18, 490, 300, 23],
+                        if s.gpu.is_some() {
+                            "当前无活跃 GPU 进程"
+                        } else {
+                            "暂无进程数据"
+                        },
+                        1,
+                        self.dim,
+                        DT_CENTER,
+                    );
+                } else {
+                    self.live_rows(v, m, 454, title);
+                }
+            }
             Cpu => {
                 let n = s.core_count as i32;
                 for i in 0..n {
@@ -862,7 +954,22 @@ impl Canvas {
                     self.live_rows(v, m, 550, label);
                 }
                 self.section(708, "接口信息");
-                self.readings(v, 733, &v.details.extra, "没有可用的物理网卡");
+                if v.scrub.is_none() && !v.details.extra.is_empty() {
+                    let accent = self.accent(Cpu);
+                    self.pill(ADDRESSES_BUTTON, 7, self.soft(accent));
+                    self.text(
+                        ADDRESSES_BUTTON,
+                        if v.addresses {
+                            "隐藏地址"
+                        } else {
+                            "显示地址"
+                        },
+                        0,
+                        accent,
+                        DT_CENTER,
+                    );
+                }
+                self.readings(v, 737, &v.details.extra, "没有可用的物理网卡");
             }
             Battery => {
                 let p = s.battery;
@@ -930,6 +1037,30 @@ impl Canvas {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gpu_details_are_available_in_all_layouts() {
+        for style in [
+            Style::Mini,
+            Style::Compact,
+            Style::Graph,
+            Style::Strip,
+            Style::Stack,
+            Style::Classic,
+        ] {
+            assert_eq!(classic_height(style, Gpu), Some(618));
+        }
+    }
+    #[test]
+    fn address_mask_only_affects_private_values() {
+        assert!(addresses_hit(233, 710));
+        assert!(!addresses_hit(233, 731));
+        assert!(!gateway_hit(233, 710));
+        for key in ["本机 IPv4", "物理地址"] {
+            assert_eq!(address_value(false, key, "private"), "••••••");
+            assert_eq!(address_value(true, key, "private"), "private");
+        }
+        assert_eq!(address_value(false, "实时 ↓ / ↑", "rate"), "rate");
+    }
     #[test]
     fn temperature_chart_ignores_gaps() {
         let mut h = History::default();

@@ -38,6 +38,7 @@ const SWITCH_TIMER: usize = 12;
 
 struct State {
     gateway: details::gateway::Probe,
+    addresses: bool,
     temperature_chart: bool,
     scroll: i32,
     panel_height: i32,
@@ -56,6 +57,7 @@ struct State {
 impl State {
     fn view(&self, detail: bool) -> View<'_> {
         View {
+            addresses: self.addresses,
             gateway: if detail && self.selected == Some(Metric::Network) {
                 self.gateway.snapshot()
             } else {
@@ -290,6 +292,7 @@ impl Windows {
             }
             s.pinned = false;
             s.details = Details::default();
+            s.addresses = false;
             s.selected = None;
             s.inspection = Inspection::default();
         });
@@ -383,6 +386,7 @@ impl Windows {
             if s.selected == Some(Metric::Network) && m != Metric::Network {
                 s.gateway = Default::default();
             }
+            s.addresses = false;
             s.selected = Some(m);
             let full_height = paint::classic_height(s.settings.style, m);
             details::select(Some(m), full_height.is_some());
@@ -666,9 +670,16 @@ impl Windows {
                         && s.settings.style == Style::Classic
                         && s.inspection.x.is_none()
                         && y >= paint::HEADER
-                        && paint::gateway_hit(x, y + s.scroll)
+                        && (paint::gateway_hit(x, y + s.scroll)
+                            || paint::addresses_hit(x, y + s.scroll))
                 }) {
-                    state(|s| s.gateway.toggle());
+                    state(|s| {
+                        if paint::addresses_hit(x, y + s.scroll) {
+                            s.addresses = !s.addresses;
+                        } else {
+                            s.gateway.toggle();
+                        }
+                    });
                     invalidate(self.card);
                 } else if state(|s| {
                     s.selected == Some(Metric::Cpu)
@@ -899,6 +910,7 @@ pub fn run() {
         }
         let init = State {
             gateway: Default::default(),
+            addresses: false,
             temperature_chart: false,
             scroll: 0,
             panel_height: 0,
@@ -959,8 +971,9 @@ pub fn run() {
             loop {
                 let start = std::time::Instant::now();
                 crate::material::refresh();
-                let sample = sensors.sample();
-                if tx.try_send((sample, reader.read(&sample))).is_ok()
+                let mut panel = Details::current();
+                let sample = sensors.sample(&mut panel);
+                if tx.try_send((sample, reader.read(&sample, panel))).is_ok()
                     && PostMessageW(dest as HWND, SAMPLE, 0, 0) == 0
                 {
                     break;

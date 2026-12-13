@@ -15,7 +15,9 @@ use windows_sys::{
 
 pub const FRAME_RADIUS: i32 = 14;
 mod classic;
-pub use classic::{CLASSIC_CHART_Y, classic_height, content_height, gateway_hit, temperature_hit};
+pub use classic::{
+    CLASSIC_CHART_Y, addresses_hit, classic_height, content_height, gateway_hit, temperature_hit,
+};
 pub const HEADER: i32 = 40;
 
 pub fn px(n: i32, dpi: i32) -> i32 {
@@ -25,6 +27,7 @@ fn rgb(hex: u32) -> u32 {
     hex.swap_bytes() >> 8
 }
 pub struct View<'a> {
+    pub addresses: bool,
     pub gateway: details::gateway::Report,
     pub temperature_chart: bool,
     pub thermal: crate::thermal::Status,
