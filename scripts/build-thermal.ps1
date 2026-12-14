@@ -17,6 +17,7 @@ try {
     # native file version increasing across that transition and subsequent releases.
     dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -p:Version=$version -p:FileVersion=1.$version -o $payload
     if ($LASTEXITCODE) { throw 'Temperature service build failed' }
+    & .\scripts\check-runtime.ps1 -Path "$payload\Pulse.Thermal.exe"
     $test = Start-Process -FilePath "$payload\Pulse.Thermal.exe" -ArgumentList '--test-network' -WindowStyle Hidden -PassThru -Wait
     if ($test.ExitCode -ne 0) { throw "Network self-test failed ($($test.ExitCode))" }
     New-Item -Path $Destination -ItemType Directory -Force | Out-Null

@@ -37,6 +37,8 @@ https://wfz521.com/pulse/zh-CN/license-1.0.html
 
 ## Notes for certification
 
+Resubmission for 10.2.4.1 and 10.6.3 (0.15.2.0). PulseMetrics.exe now links the Visual C++ runtime statically. Neither the client nor the packaged sensor service imports VCRUNTIME140.dll. Please test on Windows 11 x64 without installing the Visual C++ Redistributable. Please also review the three pending restricted capabilities described below.
+
 No account or credentials are required. Start Pulse Metrics from Start. The monitor appears next to the taskbar or near the top of the main display. Click CPU to see load and package temperature. Open the network panel in the classic layout and allow several seconds for per-process rates. Use an active application to generate traffic. Click the pin to keep the panel open. Press Esc to dismiss it. Right-click the bar and choose the exit command to stop monitoring. Temperature availability depends on the CPU and driver. Missing readings are shown as unavailable. The app does not install a hardware driver.
 
 ### runFullTrust

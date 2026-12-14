@@ -1,22 +1,30 @@
-**Windows 11 x64** · [English guide](https://github.com/wang2000star/windows-stats/blob/v0.15.1/README.md) · [简体中文指南](https://github.com/wang2000star/windows-stats/blob/v0.15.1/README.zh-CN.md)
+**Windows 11 x64** · [English guide](https://github.com/wang2000star/windows-stats/blob/v0.15.2/README.md) · [简体中文指南](https://github.com/wang2000star/windows-stats/blob/v0.15.2/README.zh-CN.md)
 
-### What's new in 0.15.1
+### What's new in 0.15.2
 
-- **Free for noncommercial use.** Commercial use, including internal business use, requires prior written permission or a valid paid commercial license. Public redistribution requires express authorization. [Read the license](https://github.com/wang2000star/windows-stats/blob/v0.15.1/LICENSE) or [ask about licensing](https://github.com/wang2000star/windows-stats/issues) without sharing confidential details.
+- Fixed a startup failure on PCs without the Visual C++ Redistributable. Both the portable and Store clients now link the runtime statically. No separate runtime installation is needed.
+
+### Licensing
+
+- **Free for noncommercial use.** Commercial use, including internal business use, requires prior written permission or a valid paid commercial license. Public redistribution requires express authorization. [Read the license](https://github.com/wang2000star/windows-stats/blob/v0.15.2/LICENSE) or [ask about licensing](https://github.com/wang2000star/windows-stats/issues) without sharing confidential details.
 - Right-click the bar and choose **About & licensing** to check your version and access the terms. The ZIP, sensor MSI and Store package include LICENSE.txt. No activation or online license checks are required.
 - Previous copies retain their original terms. Third-party licenses remain unchanged.
 
 ### Install or upgrade
 
-Download **Pulse-Rust-0.15.1-win-x64.zip** below. Compare its SHA-256 with the matching checksum using PowerShell `Get-FileHash`. The EXE and MSI are unsigned. Exit any older copy, extract the entire archive, then open **Pulse-Rust.exe**.
+Download **Pulse-Rust-0.15.2-win-x64.zip** below. Compare its SHA-256 with the matching checksum using PowerShell `Get-FileHash`. The EXE and MSI are unsigned. Exit any older copy, extract the entire archive, then open **Pulse-Rust.exe**.
 
 For supported CPU temperature sensors and per-process rates, install **Pulse.Thermal.msi** with administrator approval. Exit Pulse before updating an older service. Version 0.14.0 or newer is required for process rates. The service runs on demand as LocalSystem and stops after Pulse exits. No hardware drivers are installed.
 
 ---
 
-### 0.15.1 更新
+### 0.15.2 更新
 
-**非商业用途免费。** 商业使用（包括企业内部业务使用）须事先取得书面许可或购买有效的商业许可证。公开再分发须取得明确授权。[查看许可](https://github.com/wang2000star/windows-stats/blob/v0.15.1/LICENSE) · [授权咨询](https://github.com/wang2000star/windows-stats/issues)（公开可见，请勿提交敏感信息）。
+修复部分电脑因缺少 VCRUNTIME140.dll 无法启动的问题。便携版和商店版客户端均已静态链接运行库，无需另装 Visual C++ 可再发行组件。
+
+### 许可
+
+**非商业用途免费。** 商业使用（包括企业内部业务使用）须事先取得书面许可或购买有效的商业许可证。公开再分发须取得明确授权。[查看许可](https://github.com/wang2000star/windows-stats/blob/v0.15.2/LICENSE) · [授权咨询](https://github.com/wang2000star/windows-stats/issues)（公开可见，请勿提交敏感信息）。
 
 右键监控条，选择「关于与授权」查看版本和许可说明。ZIP、采集服务 MSI 和商店包均包含 LICENSE.txt。无需激活或联网验证。已取得的旧版副本和第三方组件继续适用原有条款。
 

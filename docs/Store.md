@@ -24,6 +24,8 @@
 
 ## 审核说明草案
 
+0.15.1.0 在缺少 VCRUNTIME140.dll 的设备上无法启动，触发 10.2.4.1。微软暂缓处理受限权限申请（10.6.3）。从 0.15.2.0 起，两个 Rust 客户端通过 `.cargo/config.toml` 静态链接运行库。请在仓库根目录构建，脚本会用 Visual Studio 的 DUMPBIN 检查客户端和服务。复测请使用未安装 VC++ 可再发行组件的 Windows 11 x64 测试机，保留三项权限说明。不要从日常使用的电脑上删除运行库。
+
 [简体中文商品介绍、截图说明和英文审核资料](Store.zh-CN.md) · [隐私政策](../PRIVACY.md)
 
 在项目根目录运行 `cargo test --features store --locked render_store_previews -- --ignored` 可在 `target/store-previews` 生成中英文各四张 1600 × 1440 的 PNG。测试调用桌面程序的 GDI 渲染代码，使用示例数据和程序生成的背景，不读取用户桌面、进程列表或配置文件。截图生成逻辑仅编入测试程序。
@@ -33,7 +35,7 @@
 仅在已审查、可信的本地源码和构建上测试。先确认本机没有安装商店版。以普通用户从项目根目录运行 PowerShell 7，按 Windows 提示确认一次管理员权限。
 
 ~~~powershell
-.\scripts\test-store.ps1 -Package '.\发布\Store\PulseMetrics-0.15.1.0-x64.msix'
+.\scripts\test-store.ps1 -Package '.\发布\Store\PulseMetrics-0.15.2.0-x64.msix'
 ~~~
 
 测试使用单独的 MSIX 副本和限时开发证书。签名后删除私钥。部署进程临时信任该证书，安装后由普通用户验证启动、退出、测温和进程网速。测试会短暂关闭本项目发布目录下的便携版主程序，结束时卸载测试包、移除临时信任并恢复便携版。若测试期间系统意外中断，请核对已安装的应用及本机 TrustedPeople 中对应的测试证书指纹。

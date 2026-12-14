@@ -13,6 +13,7 @@ try {
     Invoke-PulseCargo clippy --all-targets --locked '--' -D warnings
     Invoke-PulseCargo test --locked
     Invoke-PulseCargo build --release --locked
+    & .\scripts\check-runtime.ps1 -Path 'target\release\pulse-rs.exe'
     $dest = [IO.Path]::GetFullPath($Destination, (Get-Location).Path)
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     if ($WithThermal) {

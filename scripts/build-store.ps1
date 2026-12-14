@@ -104,6 +104,7 @@ try {
     $manifest.Package.Identity.Publisher = $id.Publisher
     $manifest.Package.Properties.PublisherDisplayName = $id.PublisherDisplayName
     $manifest.Save("$root\AppxManifest.xml")
+    & .\scripts\check-runtime.ps1 -Path "$root\PulseMetrics.exe","$root\Pulse.Thermal.exe"
     & $make.FullName pack /d $root.FullName /p $msix /o
     if ($LASTEXITCODE) { throw 'MakeAppx pack failed' }
     & $make.FullName unpack /p $msix /d "$stage\verify" /o
