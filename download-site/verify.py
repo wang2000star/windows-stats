@@ -8,7 +8,7 @@ import subprocess
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from build import ASSET, BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, ROOT, VERSION, license_html
+from build import ASSET, BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, ROOT, STORE, VERSION, license_html
 from release_check import fetch, latest_release
 
 
@@ -44,9 +44,10 @@ def check_local(directory, digest, checksum):
 
 
 def check_site(digest, checksum):
-    for page, prefix in [('', ''), ('zh-CN/', '../')]:
+    for page, prefix, language in [('', '', 'en-US'), ('zh-CN/', '../', 'zh-CN')]:
         html = fetch(BASE + page).decode('utf-8')
-        links = [prefix + DOWNLOAD, prefix + DOWNLOAD + '.sha256', RELEASE, LICENSE_PAGE]
+        links = [prefix + DOWNLOAD, prefix + DOWNLOAD + '.sha256', RELEASE, LICENSE_PAGE,
+                 f'{STORE}?hl={language}']
         if digest not in html or any(f'href="{link}"' not in html for link in links):
             raise ValueError(f'Incorrect download links or checksum on {BASE + page}')
         terms = fetch(BASE + page + LICENSE_PAGE).decode('utf-8').replace('\r\n', '\n')

@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 BASE = 'https://wfz521.com/pulse/'
 REPO = 'https://github.com/wang2000star/windows-stats'
+STORE = 'https://apps.microsoft.com/detail/9ndk70j22nx7'
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text(encoding='utf-8'))['package']['version']
 if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', VERSION):
     raise ValueError('Only stable x.y.z versions can be published')
@@ -64,6 +65,7 @@ def policy(zh):
 
 def icon(name):
     paths = {
+        'store': 'M4 7h16l1 14H3L4 7ZM8 9V6a4 4 0 0 1 8 0v3',
         'download': 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
         'arrow': 'M5 19 19 5M6 5h13v13',
         'globe': 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2C6 7 6 17 12 22 18 17 18 7 12 2Z',
@@ -94,7 +96,7 @@ def render(zh, digest, size, slug=''):
     title = (heading + ' · Pulse Metrics' if slug else
              t('Pulse Metrics · Windows 11 taskbar monitor', 'Pulse Metrics · Windows 11 任务栏系统监控'))
     description = t('Monitor CPU, memory, GPU and network traffic from your Windows 11 taskbar. Free for noncommercial use. Commercial use requires a license.',
-                    '在 Windows 11 任务栏查看 CPU、内存、显卡、温度和进程网速。非商业用途免费，商用须授权。')
+                    '在 Windows 11 任务栏查看 CPU、内存、显卡和网速。非商业用途免费，商用须授权。')
     if slug == LICENSE_PAGE:
         description = t('Pulse Metrics noncommercial license and commercial licensing inquiries.',
                         'Pulse Metrics 非商业使用许可与商业授权咨询。')
@@ -102,10 +104,10 @@ def render(zh, digest, size, slug=''):
         description = t('What Pulse Metrics reads on your PC, what it stores and how to delete your settings.',
                         '了解 Pulse Metrics 在本机读取、保留的数据及偏好设置的删除方法。')
     cells = [
-        ('cpu', '01-CPU', 'CPU', t('CPU load, package temperature and top processes', '处理器负载、封装温度和高占用进程')),
+        ('cpu', '01-CPU', 'CPU', t('CPU load and top processes · Temperature shown with enhanced monitoring in the portable edition', 'CPU 负载和高占用进程 · 温度仅限便携版增强监控')),
         ('ram', '03-Memory', t('Memory', '内存'), t('Available memory and private working sets', '可用内存与进程专用工作集')),
         ('gpu', '04-GPU', 'GPU', t('GPU engine activity and video memory', '显卡引擎负载与显存用量')),
-        ('net', '02-Network', t('Network', '网络'), t('Upload and download speeds by process', '各进程上传与下载速率')),
+        ('net', '02-Network', t('Network', '网络'), t('Network traffic · Per-process speeds shown with enhanced monitoring in the portable edition', '网络收发速率 · 进程网速仅限便携版增强监控')),
     ]
     assets = prefix + 'assets/'
     image = assets + t('en-US/', 'zh-CN/')
@@ -128,11 +130,12 @@ def render(zh, digest, size, slug=''):
             <h1>{t('Your PC,', '电脑状态，')}<br><span>{t('at a glance.', '一目了然。')}</span></h1>
             <p class="lead">{t('See CPU load, memory, GPU and network speeds in your taskbar. Click a reading to find out which app is slowing you down.', '在任务栏查看 CPU、内存、显卡和网速。电脑变慢时，点开一项指标，看看是哪个程序占用了资源。')}</p>
             <div class="actions">
-              <a class="primary" href="{prefix}{DOWNLOAD}" download>{icon('download')}{t('Download for Windows', '本站下载 Windows 版')}</a>
-              <a class="secondary" href="{RELEASE}">{t('GitHub mirror', 'GitHub 下载')}{icon('arrow')}</a>
+              <a class="primary" href="{STORE}?hl={t('en-US', 'zh-CN')}">{icon('store')}Microsoft Store</a>
+              <a class="secondary" href="{prefix}{DOWNLOAD}" download>{icon('download')}{t('Portable ZIP', '下载便携版 ZIP')}</a>
             </div>
-            <p class="fine">{t('Free for noncommercial use', '非商业用途免费')} · ZIP · {size:.1f} MiB · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
-            <p class="fine"><a href="{LICENSE_PAGE}">{t('Commercial use requires permission or a paid license', '商业使用须事先获得书面许可或购买商业许可证')}</a></p>
+            <p class="edition">{t('The Store edition runs without a system service. Only the portable ZIP offers optional CPU temperature and per-process network speeds.', '商店版提供基础监控，无需系统服务。仅便携版可选开启 CPU 温度和进程网速。')} <a href="#editions">{t('Compare editions', '查看版本区别')}</a></p>
+            <p class="fine">ZIP · {size:.1f} MiB · <a href="{RELEASE}">{t('GitHub mirror', 'GitHub 镜像下载')}</a> · <a href="{prefix}{DOWNLOAD}.sha256" download>SHA-256</a></p>
+            <p class="fine">{t('Free for noncommercial use', '非商业用途免费')} · <a href="{LICENSE_PAGE}">{t('Commercial use requires a license', '商用须授权')}</a></p>
           </div>
           <figure aria-label="{t('Panel previews', '面板预览')}">
             <a id="preview" class="preview" href="{image}01-CPU.png" aria-label="{t('Enlarge screenshot', '放大查看截图')}">
@@ -143,8 +146,31 @@ def render(zh, digest, size, slug=''):
             <figcaption aria-live="polite">{cells[0][3]}</figcaption>
           </figure>
         </section>
+        <section class="wrap performance" aria-labelledby="performance">
+          <h2 id="performance">{t('Built in Rust for the Windows taskbar', 'Rust 原生开发，轻量常驻任务栏')}</h2>
+          <p>{t('Pulse draws its interface with native Windows APIs and refreshes key readings every second. When the panels are closed, Pulse checks memory details and process counts every 10 seconds to reduce background work.', 'Pulse 用 Rust 调用 Windows 原生接口绘制界面，每秒刷新主要指标。收起面板时，内存明细和进程数等数据改为每 10 秒采集一次，减少后台开销。')}</p>
+          <dl>
+            <div><dt>{t('Average CPU usage', '平均 CPU 占用')}</dt><dd>&lt;0.01%</dd></div>
+            <div><dt>{t('Private working set', '平均专用工作集')}</dt><dd>31.6 <span>MiB</span></dd></div>
+            <div><dt>{t('Total working set', '平均总工作集')}</dt><dd>72.0 <span>MiB</span></dd></div>
+          </dl>
+          <p class="fine">{t('Measured over 60 seconds on one Windows 11 x64 PC running Store edition 0.15.3.0. CPU usage is relative to all 16 logical processors. Memory averages use 60 readings. The total includes shared pages. The optional service was off. Results vary by device and workload.', '商店版 0.15.3.0 主进程在一台 Windows 11 x64 电脑上的 60 秒实测。CPU 按整机 16 个逻辑处理器计算，内存取 60 次采样均值，总工作集含共享页。实际占用随设备和负载变化，不含便携版可选服务。')}</p>
+        </section>
         <section id="install" class="wrap guide">
-          <div class="headline"><h2>{t('Get started', '安装指南')}</h2>
+          <section id="editions" aria-labelledby="compare">
+            <h2 id="compare">{t('Which edition should I choose?', '如何选择版本？')}</h2>
+            <p>{t('Both editions show CPU usage, memory, GPU activity and overall network speeds. The website and GitHub offer the same portable ZIP.', '两版都能查看 CPU 占用、内存、显卡负载和整机网速。官网和 GitHub 提供同一个便携版 ZIP。')}</p>
+            <table aria-labelledby="compare">
+              <thead><tr><th scope="col">{t('Feature', '功能')}</th><th scope="col">Microsoft Store</th><th scope="col">{t('Portable ZIP', '便携版 ZIP')}</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">{t('Setup', '安装方式')}</th><td>{t('Install from the Store', '从商店安装')}</td><td>{t('Extract and run', '解压后运行')}</td></tr>
+                <tr><th scope="row">{t('System service', '采集服务')}</th><td>{t('None', '不含服务')}</td><td>{t('Off by default. Installation requires admin approval.', '默认关闭，安装服务需管理员确认')}</td></tr>
+                <tr><th scope="row">{t('CPU temperature', 'CPU 温度')}</th><td>{t('Unavailable', '不支持')}</td><td>{t('With enhanced monitoring on supported hardware', '开启增强监控后可用，需硬件支持')}</td></tr>
+                <tr><th scope="row">{t('Network by process', '各进程网络活动')}</th><td>{t('TCP connection counts', 'TCP 连接数')}</td><td>{t('TCP counts by default. Enable enhanced monitoring for live upload and download speeds.', '默认显示 TCP 连接数，开启增强监控后可查看实时上传和下载速度')}</td></tr>
+              </tbody>
+            </table>
+          </section>
+          <div class="headline"><h2>{t('Portable setup', '便携版安装指南')}</h2>
           <a href="{REPO}/releases/tag/v{VERSION}">{t('Release notes', '版本说明')}{icon('arrow')}</a></div>
           <ol>
             <li><h3>{t('Extract the ZIP', '完整解压')}</h3><p>{t('Compare the SHA-256 with the GitHub release, then extract all files to a permanent folder. The portable app and installer are unsigned.', '对照 GitHub 发布页的 SHA-256 核对文件，再解压到固定目录。便携版程序和安装包均未签名。')}</p></li>

@@ -56,13 +56,25 @@ class RetentionTests(TestCase):
 
 
 class SiteTests(TestCase):
+    def test_store_and_portable_links(self):
+        import build
+
+        with TemporaryDirectory() as folder, patch.object(build, 'OUT', Path(folder)):
+            for zh, page, language in [(False, '', 'en-US'), (True, 'zh-CN', 'zh-CN')]:
+                build.render(zh, '0' * 64, 1.0)
+                html = (Path(folder) / page / 'index.html').read_text(encoding='utf-8')
+                self.assertIn(f'href="https://apps.microsoft.com/detail/9ndk70j22nx7?hl={language}"', html)
+                self.assertIn(f'href="{build.RELEASE}"', html)
+                self.assertIn('id="editions"', html)
+
     def test_both_locales_must_be_current(self):
-        from verify import BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, check_site, license_html
+        from verify import BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, STORE, check_site, license_html
 
         digest = sha256(b'zip').hexdigest()
         pages = {BASE + DOWNLOAD: b'zip', BASE + DOWNLOAD + '.sha256': b'sum'}
-        for page, prefix in [('', ''), ('zh-CN/', '../')]:
+        for page, prefix, language in [('', '', 'en-US'), ('zh-CN/', '../', 'zh-CN')]:
             pages[BASE + page] = (digest + f' href="{prefix}{DOWNLOAD}" href="{RELEASE}" '
+                                  f'href="{STORE}?hl={language}" '
                                   f'href="{prefix}{DOWNLOAD}.sha256" href="{LICENSE_PAGE}"').encode()
             pages[BASE + page + LICENSE_PAGE] = license_html(bool(page)).encode()
         with patch('verify.fetch', side_effect=pages.__getitem__):
@@ -71,6 +83,6 @@ class SiteTests(TestCase):
             with self.assertRaises(ValueError):
                 check_site(digest, b'sum')
             pages[BASE + LICENSE_PAGE] = license_html(False).encode()
-            pages[BASE + 'zh-CN/'] = b'stale'
+            pages[BASE + 'zh-CN/'] = pages[BASE + 'zh-CN/'].replace(b'?hl=zh-CN', b'?hl=en-US')
             with self.assertRaises(ValueError):
                 check_site(digest, b'sum')
