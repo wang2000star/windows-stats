@@ -77,13 +77,21 @@ pub(crate) mod gpu;
 pub(crate) use system::interfaces;
 mod network;
 mod system;
+#[cfg(not(feature = "store"))]
 mod traffic;
+#[derive(Clone, Default)]
+pub struct TrafficReport {
+    #[cfg(not(feature = "store"))]
+    tick: u64,
+    pub rows: Vec<(String, [f64; 2])>,
+    pub partial: bool,
+}
 use crate::{
     hardware::{self, Rows},
     model::Sample,
 };
 #[cfg(test)]
-pub(crate) use {network::Network as NetworkDetails, traffic::Report as TrafficReport};
+pub(crate) use network::Network as NetworkDetails;
 #[derive(Default, Clone)]
 pub struct Details {
     pub language: Language,
@@ -116,6 +124,7 @@ impl Details {
 }
 #[derive(Default)]
 pub struct Reader {
+    #[cfg(not(feature = "store"))]
     traffic: Option<traffic::Reader>,
     processes: Option<ProcessCounter>,
     drives: Option<(Instant, Rows)>,
@@ -137,7 +146,8 @@ impl Reader {
     pub fn read(&mut self, sample: &Sample, mut info: Details) -> Details {
         let metric = info.metric;
         let extended = info.extended;
-        if !info.showing(Metric::Network) {
+        #[cfg(not(feature = "store"))]
+        if !info.showing(Metric::Network) || !crate::thermal::enabled() {
             self.traffic = None;
         }
         if matches!(metric, Some(Metric::Cpu | Metric::Memory))
@@ -182,7 +192,15 @@ impl Reader {
             }
             Some(Metric::Battery) => cached(&mut self.battery, 3, hardware::battery),
             Some(Metric::Network) => {
-                let mut n = network::read(self.traffic.get_or_insert_default().poll());
+                #[cfg(feature = "store")]
+                let rates = None;
+                #[cfg(not(feature = "store"))]
+                let rates = if crate::thermal::enabled() {
+                    self.traffic.get_or_insert_default().poll()
+                } else {
+                    None
+                };
+                let mut n = network::read(rates);
                 info.rows = std::mem::take(&mut n.processes);
                 info.network = Some(n);
                 return info;

@@ -22,7 +22,9 @@ Rendered by Pulse with sample data. See the [Network](docs/images/en-US/02-Netwo
 1. Download the `win-x64.zip` archive and its `.sha256` file from [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest). For the bilingual interface, choose 0.15.0 or newer or [build from source](#build-from-source).
 2. Run `Get-FileHash .\Pulse-Rust-*-win-x64.zip -Algorithm SHA256` in PowerShell and compare the matching hash. The portable executable and installer are unsigned.
 3. Extract the entire ZIP to a permanent folder. Open **Pulse-Rust.exe** as a standard user. The portable build is called Pulse Rust. Pulse Metrics is the Microsoft Store edition.
-4. For CPU package temperature, click **Install sensors** in the CPU panel or open `Pulse.Thermal.msi`. Windows asks for administrator approval. [Sensor service and startup](docs/Sensors.md) covers upgrades, limitations and removal.
+4. Starting with 0.15.3, first launch offers an unchecked box for CPU temperature and per-process network speeds. Leave it unchecked for basic monitoring. If selected, Pulse opens the bundled `Pulse.Thermal.msi` only when the service is missing. Installation needs administrator approval. Right-click **Enhanced monitoring** to change this choice. See [service setup and removal](docs/Sensors.md).
+
+**Microsoft Store edition** · Pulse Metrics 0.15.3.0 runs without a service. It shows total network speeds and per-process TCP connection counts. CPU package temperature and per-process transfer rates are exclusive to enhanced monitoring in the portable edition.
 
 Exit Pulse before replacing files. Per-process network rates require both client and service version 0.14.0 or later. Older services can still provide temperature readings.
 

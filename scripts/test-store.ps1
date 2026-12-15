@@ -45,8 +45,8 @@ try {
     if (!$app -or $app.Status -ne 'Ok') {throw 'Test package did not register'}
     $app | Select-Object Name,Version,SignatureKind,Status | Format-List
     $exe = Join-Path $app.InstallLocation 'PulseMetrics.exe'
-    $service = Get-Service -Name PulseRustStoreSensors
-    $service | Select-Object Name,Status,StartType | Format-List
+    if (Get-Service PulseRustStoreSensors -ErrorAction SilentlyContinue) {throw 'Unexpected Store service'}
+    if (Test-Path (Join-Path $app.InstallLocation 'Pulse.Thermal.exe')) { throw 'Unexpected sensor binary' }
     if ($running) {
         $running | Stop-Process
         $restart = $true
@@ -55,24 +55,10 @@ try {
     Start-Process -FilePath "$env:SystemRoot\explorer.exe" -ArgumentList "shell:AppsFolder\$($app.PackageFamilyName)!PulseMetrics" -WindowStyle Hidden
     Start-Sleep -Seconds 7
     $gui=Get-Process -Name PulseMetrics -ErrorAction SilentlyContinue | Where-Object Path -eq $exe
-    $service.Refresh()
-    "App processes: $(@($gui).Count). Service after app launch: $($service.Status)"
-    $started = $gui -and $service.Status -eq 'Running'
-    if ($gui) {
-        $gui | Stop-Process
-        Start-Sleep -Seconds 4
-    }
-    $service.Refresh()
-    "Service after exit: $($service.Status)"
-    if (!$started -or $service.Status -ne 'Stopped') {throw 'Service lifecycle check failed'}
-    $failures = @()
-    foreach ($case in 'live_temperature','live_rates') {
-        cargo test --features store --locked --offline $case -- --ignored --nocapture
-        "$case exit: $LASTEXITCODE"
-        if ($LASTEXITCODE) { $failures += $case }
-        Start-Sleep -Seconds 3
-    }
-    if ($failures) {throw "Failed tests: $failures"}
+    if (!$gui) { throw 'Store UI did not start' }
+    $gui | Stop-Process
+    if (Get-Service PulseRustStoreSensors -ErrorAction SilentlyContinue) {throw 'Unexpected Store service after launch'}
+    'Verified standalone UI and absence of packaged sensor service.'
 } finally {
     New-Item -Type File -Path "$dir\finished" -Force | Out-Null
     if ($admin -and !$admin.WaitForExit(60000)) {Write-Warning 'Cleanup still running'}

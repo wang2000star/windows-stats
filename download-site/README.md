@@ -7,7 +7,7 @@
 Use Python 3.11+ and PowerShell 7 on the release PC. Run the commands from the repository root. The final checks also use the authenticated Workbench CLI and Python 3 on the web server.
 
 1. Use the version in `Cargo.toml` for the GitHub tag `vX.Y.Z` and the [Store build](../docs/Store.build.en.md) `X.Y.Z.0`. Put the MSIX under `发布/Store/`. In Partner Center check the package version, both listings and the certification status. Record submission and public availability separately.
-2. Save the ZIP and its checksum from the [latest stable GitHub release](https://github.com/wang2000star/windows-stats/releases/latest) in `发布/`. Exit Pulse before updating `发布/Pulse-Rust/` from the verified ZIP. Update the installed sensor service and restart Pulse.
+2. Save the ZIP and its checksum from the [latest stable GitHub release](https://github.com/wang2000star/windows-stats/releases/latest) in `发布/`. Exit Pulse before updating `发布/Pulse-Rust/` from the verified ZIP. Only update the optional sensor service if the user has requested it. Verify that basic monitoring works without it.
 3. Build the bilingual site. The builder checks the latest GitHub tag, both asset digests and the local ZIP. It calculates the displayed size from the file.
 
 ~~~powershell

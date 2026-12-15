@@ -224,6 +224,9 @@ impl Sensors {
         let mut s = Sample {
             clock: [now.wHour, now.wMinute, now.wSecond],
             uptime: now_ms / 1000,
+            #[cfg(feature = "store")]
+            temp: None,
+            #[cfg(not(feature = "store"))]
             temp: decode_temp(crate::thermal::word(), unsafe { GetTickCount64() }),
             ..Default::default()
         };
@@ -531,6 +534,7 @@ impl Counters {
 }
 
 // Reject stale service readings, including data from before suspend.
+#[cfg(any(test, not(feature = "store")))]
 pub(crate) fn decode_temp(raw: u64, now: u64) -> Option<f64> {
     let age = now.checked_sub(raw >> 16)?;
     let tenths = raw & 0xffff;

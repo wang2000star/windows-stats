@@ -33,6 +33,16 @@ jobs:
       - name: Lint, test and build
         shell: pwsh
         run: ./scripts/build.ps1 -WithThermal -Destination target/dist
+      - name: Check standalone Store client
+        shell: pwsh
+        run: |
+          cargo clippy --locked --features store --all-targets -- -D warnings
+          if ($LASTEXITCODE) { throw 'Store lint failed' }
+          cargo test --locked --features store
+          if ($LASTEXITCODE) { throw 'Store tests failed' }
+          cargo build --locked --release --features store --target-dir target/store-build
+          if ($LASTEXITCODE) { throw 'Store build failed' }
+          ./scripts/check-runtime.ps1 -Store -Path target/store-build/release/pulse-rs.exe
       - name: Verify package and run sampler
         shell: pwsh
         run: |

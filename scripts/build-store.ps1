@@ -2,9 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Identity = 'target\store-identity.json',
-    [string]$Output = '发布\Store',
-    [string]$Service,
-    [string]$Notices
+    [string]$Output = '发布\Store'
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
@@ -22,16 +20,6 @@ try {
     $root = New-Item -Type Directory -Path "$stage\app"
     $outDir = New-Item -Type Directory -Force -Path $Output
     $msix = Join-Path $outDir "PulseMetrics-$version.0-x64.msix"
-    if (!$Service -and !$Notices) {
-        $portable = Join-Path $stage 'portable'
-        & .\scripts\build.ps1 -WithThermal -Destination $portable -ServiceOutput "$stage\Pulse.Thermal.exe"
-        & .\scripts\package.ps1 -Destination $portable -Output $stage.FullName
-        Expand-Archive -LiteralPath "$stage\Pulse-Rust-$version-win-x64.zip" -DestinationPath "$stage\zip"
-        $Notices = "$stage\zip\THIRD-PARTY-NOTICES.txt"
-        $Service = "$stage\Pulse.Thermal.exe"
-    }
-    if (!$Service -or !$Notices -or (Get-Item -LiteralPath $Service).VersionInfo.FileVersion -ne "1.$version" -or
-        !(Get-Content -LiteralPath $Notices -First 1).StartsWith("Pulse Rust $version ")) {throw 'Mismatched service or notices'}
     cargo clippy --locked --features store --all-targets -- -D warnings
     if ($LASTEXITCODE) { throw 'Store lint failed' }
     cargo test --locked --features store
@@ -39,8 +27,10 @@ try {
     cargo build --release --locked --features store --target-dir target/store-build
     if ($LASTEXITCODE) { throw 'Store build failed' }
     Copy-Item -LiteralPath 'target\store-build\release\pulse-rs.exe' -Destination "$root\PulseMetrics.exe"
-    Copy-Item -LiteralPath $Service -Destination "$root\Pulse.Thermal.exe"
-    Copy-Item -LiteralPath $Notices -Destination "$root\THIRD-PARTY-NOTICES.txt"
+    $meta = cargo metadata --format-version 1 --offline --locked | ConvertFrom-Json
+    if ($LASTEXITCODE) { throw 'Cargo metadata unavailable' }
+    $notices = & .\scripts\rust-notices.ps1 -Meta $meta -Version $version
+    $notices | Set-Content -Encoding utf8 "$root\THIRD-PARTY-NOTICES.txt"
     Copy-Item -LiteralPath LICENSE -Destination "$root\LICENSE.txt"
 
     Add-Type -AssemblyName System.Drawing
@@ -70,9 +60,8 @@ try {
     [xml]$manifest = @"
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
- xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
- IgnorableNamespaces="uap desktop6 rescap">
+ IgnorableNamespaces="uap rescap">
  <Identity Name="placeholder" Publisher="placeholder" Version="$version.0" ProcessorArchitecture="x64"/>
  <Properties>
   <DisplayName>Pulse Metrics</DisplayName>
@@ -86,17 +75,10 @@ try {
    <uap:VisualElements DisplayName="Pulse Metrics" Description="Pulse Metrics" BackgroundColor="transparent"
      Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png">
    </uap:VisualElements>
-   <Extensions>
-    <desktop6:Extension Category="windows.service" Executable="Pulse.Thermal.exe" EntryPoint="Windows.FullTrustApplication">
-     <desktop6:Service Name="PulseRustStoreSensors" StartupType="manual" StartAccount="localSystem" Arguments="--store-service"/>
-    </desktop6:Extension>
-   </Extensions>
   </Application>
  </Applications>
  <Capabilities>
   <rescap:Capability Name="runFullTrust"/>
-  <rescap:Capability Name="packagedServices"/>
-  <rescap:Capability Name="localSystemServices"/>
  </Capabilities>
 </Package>
 "@
@@ -104,11 +86,17 @@ try {
     $manifest.Package.Identity.Publisher = $id.Publisher
     $manifest.Package.Properties.PublisherDisplayName = $id.PublisherDisplayName
     $manifest.Save("$root\AppxManifest.xml")
-    & .\scripts\check-runtime.ps1 -Path "$root\PulseMetrics.exe","$root\Pulse.Thermal.exe"
+    & .\scripts\check-runtime.ps1 -Store -Path (Get-ChildItem -LiteralPath $root -Filter '*.exe').FullName
     & $make.FullName pack /d $root.FullName /p $msix /o
     if ($LASTEXITCODE) { throw 'MakeAppx pack failed' }
     & $make.FullName unpack /p $msix /d "$stage\verify" /o
     if ($LASTEXITCODE) { throw 'MakeAppx unpack failed' }
+    [xml]$actual = Get-Content -LiteralPath "$stage\verify\AppxManifest.xml" -Raw
+    if ($actual.Package.Capabilities.Capability.Name -join ',' -ne 'runFullTrust' -or
+        $actual.OuterXml -match 'windows\.service|Pulse.Thermal|localSystemServices|packagedServices' -or
+        (Get-ChildItem "$stage\verify" -Recurse -Include '*.exe','*.msi','*.dll','*.ps1').Name -join ',' -ne 'PulseMetrics.exe') {
+        throw 'Unexpected service, capability or binary in basic MSIX'
+    }
     foreach ($file in Get-ChildItem -LiteralPath $root.FullName -File -Recurse) {
         $relative = [IO.Path]::GetRelativePath($root.FullName,$file.FullName)
         if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash "$stage\verify\$relative").Hash) {throw "Mismatch: $relative"}

@@ -18,7 +18,7 @@ pub struct Network {
     pub connections: String,
     pub processes: Rows,
     pub partial: bool,
-    pub speeds: Option<super::traffic::Report>,
+    pub speeds: Option<super::TrafficReport>,
 }
 
 fn connectivity() -> &'static str {
@@ -122,7 +122,7 @@ fn rank(counts: HashMap<u32, usize>, mut names: HashMap<u32, String>) -> Rows {
         .collect()
 }
 
-pub(super) fn read(speeds: Option<super::traffic::Report>) -> Network {
+pub(super) fn read(speeds: Option<super::TrafficReport>) -> Network {
     let mut counts = HashMap::new();
     let v4 = read_table(AF_INET, &mut counts);
     let v6 = read_table(AF_INET6, &mut counts);

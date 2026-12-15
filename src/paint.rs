@@ -33,6 +33,7 @@ pub struct View<'a> {
     pub addresses: bool,
     pub gateway: details::gateway::Report,
     pub temperature_chart: bool,
+    #[cfg(not(feature = "store"))]
     pub thermal: crate::thermal::Status,
     pub scroll: i32,
     pub details: &'a Details,

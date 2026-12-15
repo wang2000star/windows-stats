@@ -6,20 +6,18 @@ using LibreHardwareMonitor.Hardware;
 
 if (args is ["--test-network"]) return Traffic.SelfTest();
 if (args is ["--probe"]) return await ThermalService.Sample(null, CancellationToken.None);
-if (Environment.UserInteractive || args is not (["--service"] or ["--store-service"])) return 6;
-ThermalService.Store = args[0] == "--store-service";
+if (Environment.UserInteractive || args is not ["--service"]) return 6;
 using var service = new ThermalService();
 ServiceBase.Run(service);
 return 0;
 
 sealed class ThermalService : ServiceBase
 {
-    internal static bool Store { get; set; }
     private readonly CancellationTokenSource shutdown = new();
     private Task? worker;
     public ThermalService()
     {
-        ServiceName = Store ? "PulseRustStoreSensors" : "PulseRustThermal";
+        ServiceName = "PulseRustThermal";
         AutoLog = false;
         CanStop = true;
     }
@@ -67,7 +65,7 @@ sealed class ThermalService : ServiceBase
             PipeAccessRights.FullControl, AccessControlType.Allow));
         acl.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null),
             PipeAccessRights.Read | PipeAccessRights.Synchronize, AccessControlType.Allow));
-        return NamedPipeServerStreamAcl.Create(Store ? "Store." + name : name, PipeDirection.Out, 1,
+        return NamedPipeServerStreamAcl.Create(name, PipeDirection.Out, 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance,
             0, 4096, acl);
     }

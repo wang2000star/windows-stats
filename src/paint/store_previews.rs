@@ -33,7 +33,7 @@ fn sample(i: usize) -> Sample {
         core_count: 16,
         ram: Some(ram),
         memory_gib: [32. * (1. - ram / 100.), 32.],
-        temp: Some(44. + cpu * 0.38),
+        temp: (!cfg!(feature = "store")).then_some(44. + cpu * 0.38),
         gpu: Some(9. + 12. * noise + 55. * peak(19., 8.) + 28. * peak(55., 9.)),
         net: [
             Some(
@@ -152,9 +152,17 @@ fn fixture(m: Metric) -> Details {
             d.network = Some(details::NetworkDetails {
                 status: tr("Online", "在线"),
                 connections: tr("38", "38 条").into(),
-                speeds: Some(speeds),
+                speeds: (!cfg!(feature = "store")).then_some(speeds),
                 ..Default::default()
             });
+            if cfg!(feature = "store") {
+                d.rows = rows(&[
+                    ("Browser", "20"),
+                    ("Sync", "9"),
+                    ("Studio", "6"),
+                    ("Music", "3"),
+                ]);
+            }
             let rate = format!(
                 "{} / {}",
                 value(Network, Some(down), false),
@@ -212,7 +220,12 @@ fn render_store_previews() {
         (crate::i18n::Language::Chinese, "target/store-previews"),
     ] {
         language.activate();
-        render_language(std::path::Path::new(dir));
+        let dir = if cfg!(feature = "store") {
+            dir.replace("store-previews", "store-msix-previews")
+        } else {
+            dir.to_string()
+        };
+        render_language(std::path::Path::new(&dir));
     }
 }
 
@@ -222,12 +235,15 @@ fn render_language(dir: &std::path::Path) {
     for i in 0..60 {
         history.push(sample(i));
     }
-    let settings = Settings {
+    let mut settings = Settings {
         order: vec![Cpu, Memory, Gpu, Disk, Network, Temperature, Battery],
         style: Style::Classic,
         wallpaper_tint: false,
         ..Default::default()
     };
+    if cfg!(feature = "store") {
+        settings.remove_sensor_options();
+    }
     let layout = Layout::new(&settings, 900, 1100, 900, 48);
     for (name, m, dpi, dark) in [
         ("01-CPU", Cpu, 160, true),
@@ -240,6 +256,7 @@ fn render_language(dir: &std::path::Path) {
             addresses: false,
             gateway: Default::default(),
             temperature_chart: false,
+            #[cfg(not(feature = "store"))]
             thermal: crate::thermal::Status::Live,
             scroll: 0,
             details: &details,

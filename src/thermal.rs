@@ -19,20 +19,22 @@ use windows_sys::{
 };
 
 static SERVICE_PID: AtomicU32 = AtomicU32::new(0);
+static ENABLED: AtomicBool = AtomicBool::new(false);
+static WORKER: std::sync::OnceLock<thread::Thread> = std::sync::OnceLock::new();
+
+pub fn enabled() -> bool {
+    ENABLED.load(Relaxed)
+}
 
 pub(crate) fn network_pipe() -> Option<File> {
     let expected = SERVICE_PID.load(Relaxed);
-    if expected == 0 {
+    if !enabled() || expected == 0 {
         return None;
     }
     let file = OpenOptions::new()
         .read(true)
         .security_qos_flags(SECURITY_ANONYMOUS)
-        .open(if cfg!(feature = "store") {
-            r"\\.\pipe\Store.PulseRust.Net.v1"
-        } else {
-            r"\\.\pipe\PulseRust.Net.v1"
-        })
+        .open(r"\\.\pipe\PulseRust.Net.v1")
         .ok()?;
     let mut pid = 0;
     let ok = unsafe { GetNamedPipeServerProcessId(file.as_raw_handle(), &mut pid) };
@@ -40,11 +42,11 @@ pub(crate) fn network_pipe() -> Option<File> {
 }
 
 static READING: AtomicU64 = AtomicU64::new(0);
-static RETRY: AtomicBool = AtomicBool::new(false);
 static STATE: AtomicU8 = AtomicU8::new(Status::Connecting as u8);
 #[repr(u8)]
 #[derive(PartialEq, Clone, Copy, Debug)]
 pub enum Status {
+    Disabled,
     Connecting,
     Missing,
     Failed,
@@ -52,6 +54,9 @@ pub enum Status {
     NoSensor,
 }
 pub fn status() -> Status {
+    if !enabled() {
+        return Status::Disabled;
+    }
     match STATE.load(Relaxed) {
         x if x == Status::Missing as u8 => Status::Missing,
         x if x == Status::Failed as u8 => Status::Failed,
@@ -60,11 +65,8 @@ pub fn status() -> Status {
         _ => Status::Connecting,
     }
 }
-pub fn retry() {
-    RETRY.store(true, Relaxed);
-}
 pub fn word() -> u64 {
-    READING.load(Relaxed)
+    if enabled() { READING.load(Relaxed) } else { 0 }
 }
 
 struct Handle(SC_HANDLE);
@@ -76,9 +78,13 @@ impl Drop for Handle {
     }
 }
 
-fn connect() -> Result<File, Status> {
+pub fn missing() -> bool {
+    matches!(open_service(), Err(Status::Missing))
+}
+
+fn open_service() -> Result<Handle, Status> {
     // Only start/query this named service. No changes to configuration or credentials.
-    let service = unsafe {
+    unsafe {
         let scm = OpenSCManagerW(null(), null(), SC_MANAGER_CONNECT);
         if scm.is_null() {
             return Err(Status::Failed);
@@ -86,11 +92,7 @@ fn connect() -> Result<File, Status> {
         let scm = Handle(scm);
         let h = OpenServiceW(
             scm.0,
-            if cfg!(feature = "store") {
-                w!("PulseRustStoreSensors")
-            } else {
-                w!("PulseRustThermal")
-            },
+            w!("PulseRustThermal"),
             SERVICE_START | SERVICE_QUERY_STATUS,
         );
         if h.is_null() {
@@ -100,14 +102,27 @@ fn connect() -> Result<File, Status> {
                 Status::Failed
             });
         }
-        let service = Handle(h);
-        if StartServiceW(h, 0, null()) == 0 && GetLastError() != ERROR_SERVICE_ALREADY_RUNNING {
+        Ok(Handle(h))
+    }
+}
+
+fn connect() -> Result<File, Status> {
+    let service = open_service()?;
+    unsafe {
+        if !enabled() {
+            return Err(Status::Disabled);
+        }
+        if StartServiceW(service.0, 0, null()) == 0
+            && GetLastError() != ERROR_SERVICE_ALREADY_RUNNING
+        {
             return Err(Status::Failed);
         }
-        service
-    };
+    }
     STATE.store(Status::Connecting as u8, Relaxed);
     for _ in 0..60 {
+        if !enabled() {
+            return Err(Status::Disabled);
+        }
         let mut info = SERVICE_STATUS_PROCESS::default();
         let mut used = 0;
         // Check both the service state and the server PID before accepting data.
@@ -128,11 +143,7 @@ fn connect() -> Result<File, Status> {
             if let Ok(file) = OpenOptions::new()
                 .read(true)
                 .security_qos_flags(SECURITY_ANONYMOUS)
-                .open(if cfg!(feature = "store") {
-                    r"\\.\pipe\Store.PulseRust.Cpu.v2"
-                } else {
-                    r"\\.\pipe\PulseRust.Cpu.v2"
-                })
+                .open(r"\\.\pipe\PulseRust.Cpu.v2")
             {
                 let mut pid = 0;
                 if unsafe { GetNamedPipeServerProcessId(file.as_raw_handle(), &mut pid) } != 0
@@ -152,7 +163,7 @@ fn connect() -> Result<File, Status> {
 fn stream(mut pipe: File) -> Status {
     let mut bytes = [0; 8];
     let mut missing = false;
-    while pipe.read_exact(&mut bytes).is_ok() {
+    while enabled() && pipe.read_exact(&mut bytes).is_ok() && enabled() {
         let word = u64::from_le_bytes(bytes);
         missing = word == 0;
         READING.store(word, Relaxed);
@@ -174,28 +185,41 @@ fn stream(mut pipe: File) -> Status {
     }
 }
 
-pub fn start() {
-    // The process owns the pipe. Windows closes it on normal exit or a crash.
-    thread::spawn(|| {
-        let mut failures = 0u32;
-        loop {
-            let result = connect().map_or_else(|e| e, stream);
-            STATE.store(result as u8, Relaxed);
-            let wait = match result {
-                Status::Missing => 5,
-                Status::NoSensor => 300,
-                _ => {
-                    failures = failures.saturating_add(1);
-                    if failures <= 2 { 2 } else { 60 }
+pub fn configure(active: bool) {
+    ENABLED.store(active, Relaxed);
+    if !active {
+        READING.store(0, Relaxed);
+        return;
+    }
+    STATE.store(Status::Connecting as u8, Relaxed);
+    // No worker until opt-in. Reuse one reader across toggles and retries.
+    if let Some(worker) = WORKER.get() {
+        worker.unpark();
+        return;
+    }
+    WORKER.get_or_init(|| {
+        thread::spawn(|| {
+            let mut failures = 0u32;
+            loop {
+                while !enabled() {
+                    failures = 0;
+                    thread::park();
                 }
-            };
-            for _ in 0..wait * 2 {
-                if RETRY.swap(false, Relaxed) {
-                    break;
-                }
-                thread::sleep(Duration::from_millis(500));
+                let result = connect().map_or_else(|e| e, stream);
+                STATE.store(result as u8, Relaxed);
+                let wait = match result {
+                    Status::Missing => 5,
+                    Status::NoSensor => 300,
+                    _ => {
+                        failures = failures.saturating_add(1);
+                        if failures <= 2 { 2 } else { 60 }
+                    }
+                };
+                thread::park_timeout(Duration::from_secs(wait));
             }
-        }
+        })
+        .thread()
+        .clone()
     });
 }
 
@@ -203,9 +227,40 @@ pub fn start() {
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "uses the installed portable service with the GUI closed"]
+    fn live_monitoring_switch() {
+        fn wait_until(ready: impl Fn() -> bool) {
+            for _ in 0..100 {
+                if ready() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(150));
+            }
+            panic!(
+                "Timed out waiting for monitoring state, status {:?}",
+                status()
+            );
+        }
+        configure(false);
+        assert!(WORKER.get().is_none());
+        assert!(network_pipe().is_none());
+        for _ in 0..2 {
+            configure(true);
+            wait_until(|| matches!(status(), Status::Live | Status::NoSensor));
+            assert_ne!(SERVICE_PID.load(Relaxed), 0);
+            configure(false);
+            assert_eq!(status(), Status::Disabled);
+            assert_eq!(word(), 0);
+            assert!(network_pipe().is_none());
+            wait_until(|| SERVICE_PID.load(Relaxed) == 0);
+        }
+    }
+
+    #[test]
     #[ignore = "uses the locally installed service while the UI is closed"]
     fn live_temperature() {
         use windows_sys::Win32::System::SystemInformation::GetTickCount64;
+        ENABLED.store(true, Relaxed);
         let mut pipe = connect().unwrap();
         for _ in 0..3 {
             let mut word = [0u8; 8];

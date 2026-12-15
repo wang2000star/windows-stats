@@ -6,21 +6,25 @@ We withdrew 0.15.0.0. Starting with 0.15.1.0, the package includes LICENSE.txt. 
 
 ## Packaging
 
-Install the [full build prerequisites](../README.md#build-from-source) and MakeAppx from the Windows SDK. Copy the product identity strings from Partner Center to the ignored local file `target/store-identity.json`. The keys are `Name`, `Publisher` and `PublisherDisplayName`, corresponding to Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName.
+Use PowerShell 7, Rust stable for x86_64-pc-windows-msvc with Clippy, Visual Studio build tools and MakeAppx from the Windows SDK. Copy the product identity strings from Partner Center to the ignored local file `target/store-identity.json`. The keys are `Name`, `Publisher` and `PublisherDisplayName`, corresponding to Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName.
 
 ~~~powershell
 .\scripts\build-store.ps1 -Output target/store-out
 cargo test --locked --features store render_store_previews -- --ignored
 ~~~
 
-The script builds the portable package and notices, checks and compiles the Store client, packs the MSIX, unpacks it and compares file hashes. The unsigned upload package includes the desktop client, sensor service, icons, manifest and notices. It excludes personal settings, scripts and the portable MSI.
+The script tests and builds the Rust desktop client with the `store` feature in a separate output directory. It checks runtime and service imports, packs and unpacks the MSIX, and verifies hashes, capabilities and executables. Only PulseMetrics.exe, icons, the manifest, license and Rust notices are shipped alongside package metadata. No .NET or WiX build is needed. The upload package is unsigned.
 
-Review the synthetic previews under `target/store-previews/en-US` and `target/store-previews` before copying them to the corresponding language folders under `docs/images`. See the [English listing](Store.en-US.md), [Chinese listing and reviewer notes](Store.zh-CN.md) and [privacy policy](../PRIVACY.en.md).
+## Submission checklist
 
-## Verification
+- Replace both sets of screenshots with the [English](Store.en-US.md) and [Chinese](Store.zh-CN.md) Store previews. Copy the rendered files from `target/store-msix-previews/en-US` and `target/store-msix-previews` to the corresponding `docs/store-images` language folders. Keep `docs/images` for the portable build.
+- Check that a standard user can launch the app without installing anything else. Test English and Simplified Chinese, masked addresses, history and layout changes. Close the portable app first because both editions share a single-instance lock. They store preferences separately.
+- Check the previous submission for outdated service requests and review notes. Keep only the capability below. Verify the two license links, privacy links, price and availability before submission. A local launch of the unpacked executable does not verify Store signing or upgrades.
 
-Version 0.15.1.0 failed to launch without VCRUNTIME140.dll (10.2.4.1). Microsoft deferred its restricted capability review (10.6.3). Starting with 0.15.2.0, both Rust clients use static CRT linkage via `.cargo/config.toml`. Build from the repository root. The scripts use Visual Studio DUMPBIN to check client and service imports. Retest on a Windows 11 x64 image without the Visual C++ Redistributable and include the [updated certification notes](Store.zh-CN.md#notes-for-certification) with the capability justifications.
+## runFullTrust justification
 
-Use a trusted test-signed copy on a test device to check installation, updates, removal, startup as a standard user, language switching and service shutdown. The Store build uses PulseRustStoreSensors and its own pipes and ETW session. It shares the single-instance limit with the portable build and omits the portable MSI and registry startup menu. Check that traffic collection stops when Network closes, that unavailable temperatures degrade gracefully and that addresses are masked in both languages.
+Pulse Metrics is a native Rust Win32 desktop app. It uses a standard-user process to draw a taskbar overlay and detail windows with Win32 and GDI, read Windows performance counters and list local TCP connection counts. It needs runFullTrust to launch the desktop executable. The app does not elevate, install or connect to a service, install drivers or launch external installers. Support is available at https://github.com/wang2000star/windows-stats/issues and the developer website is https://wfz521.com/pulse/.
 
-The app requests runFullTrust for its Win32 UI, packagedServices for its on-demand service and localSystemServices for sensor and network access. The 0.14.0.0 local test used a development certificate on Windows 11 with the portable service stopped. It did not verify a Store-signed upgrade or a clean machine.
+## Notes for certification
+
+Version 0.15.3.0 addresses policy 10.6.3 by removing packagedServices, localSystemServices and the service executable and extension. The Store app does not use the optional components of the separately distributed portable edition. It runs as a standard user and retains static Visual C++ runtime linking. Launch Pulse Metrics from Start. Click CPU to view load and logical processor count, then Network to view total upload and download speeds and TCP connection counts by process. Right-click the bar to switch languages or exit. No account, administrator approval or external software is required.

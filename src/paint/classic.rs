@@ -317,57 +317,73 @@ impl Canvas {
                         ((s.cpu.unwrap_or_default() - kernel).max(0.), blue),
                     ],
                 );
-                let accent = self.accent(Temperature);
-                if s.temp.is_some() || v.scrub.is_some() {
+                #[cfg(feature = "store")]
+                {
                     self.stat(
                         172,
                         53,
-                        tr("CPU package", "CPU 封装温度"),
-                        &value(Temperature, s.temp, false),
+                        tr("Logical processors", "逻辑处理器"),
+                        &s.core_count.to_string(),
                     );
-                    if v.scrub.is_none() {
-                        let (text, color) = if v.temperature_chart {
-                            (tr("Load", "负载曲线"), self.accent(Cpu))
-                        } else {
-                            (tr("Temp.", "温度曲线"), accent)
+                }
+                #[cfg(not(feature = "store"))]
+                {
+                    let accent = self.accent(Temperature);
+                    if s.temp.is_some() || v.scrub.is_some() {
+                        self.stat(
+                            172,
+                            53,
+                            tr("CPU package", "CPU 封装温度"),
+                            &value(Temperature, s.temp, false),
+                        );
+                        if v.scrub.is_none() {
+                            let (text, color) = if v.temperature_chart {
+                                (tr("Load", "负载曲线"), self.accent(Cpu))
+                            } else {
+                                (tr("Temp.", "温度曲线"), accent)
+                            };
+                            self.pill([248, 56, 70, 24], 7, self.soft(color));
+                            self.text([248, 56, 70, 24], text, 0, color, DT_CENTER);
+                        }
+                    } else if matches!(
+                        v.thermal,
+                        crate::thermal::Status::Connecting | crate::thermal::Status::Live
+                    ) {
+                        self.stat(
+                            172,
+                            53,
+                            tr("CPU package", "CPU 封装温度"),
+                            tr("Waiting…", "等待读数…"),
+                        );
+                    } else {
+                        self.pill(TEMP_BOX, 7, self.soft(accent));
+                        let (title, tip) = match v.thermal {
+                            crate::thermal::Status::Disabled => (
+                                tr("CPU temperature", "CPU 封装温度"),
+                                tr("Off · Click to set up", "已关闭 · 点击设置"),
+                            ),
+                            crate::thermal::Status::Missing => (
+                                tr("Install sensors", "安装温度服务"),
+                                tr("Admin approval required", "首次需管理员确认"),
+                            ),
+                            crate::thermal::Status::NoSensor => (
+                                tr("No CPU reading", "无封装温度读数"),
+                                tr("Check driver, click to retry", "检查驱动后点击重试"),
+                            ),
+                            _ => (
+                                tr("Service offline", "温度服务未连接"),
+                                tr("Click to reconnect", "点击重新连接"),
+                            ),
                         };
-                        self.pill([248, 56, 70, 24], 7, self.soft(color));
-                        self.text([248, 56, 70, 24], text, 0, color, DT_CENTER);
+                        self.text([174, 51, 140, 19], title, 1, accent, DT_LEFT);
+                        self.text(
+                            [174, 69, 140, 15],
+                            tip,
+                            0,
+                            if self.dark { self.dim } else { self.ink },
+                            DT_LEFT,
+                        );
                     }
-                } else if matches!(
-                    v.thermal,
-                    crate::thermal::Status::Connecting | crate::thermal::Status::Live
-                ) {
-                    self.stat(
-                        172,
-                        53,
-                        tr("CPU package", "CPU 封装温度"),
-                        tr("Waiting…", "等待读数…"),
-                    );
-                } else {
-                    self.pill(TEMP_BOX, 7, self.soft(accent));
-                    let (title, tip) = match v.thermal {
-                        crate::thermal::Status::Missing if !cfg!(feature = "store") => (
-                            tr("Install sensors", "安装温度服务"),
-                            tr("Admin approval required", "首次需管理员确认"),
-                        ),
-                        crate::thermal::Status::NoSensor => (
-                            tr("No CPU reading", "无封装温度读数"),
-                            tr("Check driver, click to retry", "检查驱动后点击重试"),
-                        ),
-                        _ => (
-                            tr("Service offline", "温度服务未连接"),
-                            tr("Click to reconnect", "点击重新连接"),
-                        ),
-                    };
-                    self.text([174, 51, 140, 19], title, 1, accent, DT_LEFT);
-                    self.text(
-                        [174, 69, 140, 15],
-                        tip,
-                        0,
-                        if self.dark { self.dim } else { self.ink },
-                        DT_LEFT,
-                    );
                 }
                 self.stat(
                     172,

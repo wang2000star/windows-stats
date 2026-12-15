@@ -1,5 +1,5 @@
 # Inspect the binaries we ship, even if RUSTFLAGS overrode .cargo/config.toml.
-param([Parameter(Mandatory)][string[]]$Path)
+param([Parameter(Mandatory)][string[]]$Path, [switch]$Store)
 $ErrorActionPreference = 'Stop'
 $dumpbin = (Get-Command dumpbin.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (!$dumpbin) {
@@ -16,5 +16,13 @@ foreach ($file in $Path) {
     # Windows 11 supplies the Universal CRT (api-ms-win-crt-*).
     $external = $imports -match '^\s*(vcruntime|msvcp|msvcr|concrt|vcomp)\d.*\.dll\s*$'
     if ($external) { throw "$file requires an external Visual C++ runtime: $($external -join ', ')" }
+    if ($Store) {
+        $symbols = & $dumpbin /nologo /imports (Get-Item -LiteralPath $file).FullName
+        $services = $symbols -match '\b((OpenSCManager|OpenService|CreateService|StartService)[AW]|GetNamedPipeServerProcessId|QueryServiceStatusEx)\b'
+        if ($LASTEXITCODE -or !$symbols -or $services) {
+            throw "Unexpected service imports or failed inspection of $file $($services -join ', ')"
+        }
+        Write-Host "Verified absence of sensor service imports: $file"
+    }
     Write-Host "Verified VC++ runtime independence: $file"
 }

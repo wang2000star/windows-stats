@@ -14,12 +14,7 @@ const MAX_ROWS: usize = 64;
 const SIZE: usize = HEADER + MAX_ROWS * ROW;
 const TTL: u64 = 3500;
 
-#[derive(Clone, Default)]
-pub struct Report {
-    tick: u64,
-    pub rows: Vec<(String, [f64; 2])>,
-    pub partial: bool,
-}
+use super::TrafficReport as Report;
 #[derive(Default)]
 pub(super) struct Reader {
     pipe: Option<File>,
@@ -173,7 +168,7 @@ mod tests {
     #[test]
     #[ignore = "requires installed service with GUI closed"]
     fn live_rates() {
-        crate::thermal::start();
+        crate::thermal::configure(true);
         let mut reader = Reader::default();
         let mut frames = 0;
         let mut tick = 0;

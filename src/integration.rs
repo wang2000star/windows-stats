@@ -157,11 +157,42 @@ pub fn about(bar: HWND) {
     }
 }
 
-pub fn temperature_action(bar: HWND) {
-    if cfg!(feature = "store") || crate::thermal::status() != crate::thermal::Status::Missing {
-        crate::thermal::retry();
-        return;
-    }
+#[cfg(not(feature = "store"))]
+pub fn choose_monitoring(bar: HWND, enabled: bool) -> Option<bool> {
+    use windows_sys::Win32::UI::Controls::*;
+    let title = wide(OsStr::new(tr("Choose what to monitor", "选择监控项目")));
+    let message = wide(OsStr::new(tr(
+        "CPU load, memory, disk and total network speeds work without a service.\n\nEnhanced monitoring uses a Windows service running as LocalSystem. Installing it requires administrator approval. Turning this off or exiting Pulse stops collection but leaves the service installed. Right-click the bar to change this later.",
+        "无需服务即可查看 CPU 占用、内存、磁盘和整机网速。\n\n增强监控使用以 LocalSystem 身份运行的 Windows 服务。安装服务需要管理员确认。关闭增强监控或退出 Pulse 会停止采集，已安装的服务会保留。以后可右键监控条更改。",
+    )));
+    let label = wide(OsStr::new(tr(
+        "Enable CPU temperature and per-process network speeds",
+        "启用 CPU 温度和进程网速",
+    )));
+    let config = TASKDIALOGCONFIG {
+        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+        hwndParent: bar,
+        pszWindowTitle: crate::APP_TITLE,
+        pszMainInstruction: title.as_ptr(),
+        pszContent: message.as_ptr(),
+        pszVerificationText: label.as_ptr(),
+        dwCommonButtons: TDCBF_OK_BUTTON | TDCBF_CANCEL_BUTTON,
+        dwFlags: TDF_ALLOW_DIALOG_CANCELLATION
+            | if enabled {
+                TDF_VERIFICATION_FLAG_CHECKED
+            } else {
+                0
+            },
+        ..Default::default()
+    };
+    let (mut button, mut checked) = (0, 0);
+    // The strings and the result slots live until the modal dialog returns.
+    let hr = unsafe { TaskDialogIndirect(&config, &mut button, null_mut(), &mut checked) };
+    (hr >= 0 && button == IDOK).then_some(checked != 0)
+}
+
+#[cfg(not(feature = "store"))]
+pub fn install_sensors(bar: HWND) -> bool {
     let path = std::env::current_exe()
         .ok()
         .map(|p| p.with_file_name("Pulse.Thermal.msi"));
@@ -173,7 +204,7 @@ pub fn temperature_action(bar: HWND) {
                 "请使用完整发布包中的 Pulse.Thermal.msi 安装 CPU 温度服务。",
             ),
         );
-        return;
+        return false;
     };
     let msi = wide(path.as_os_str());
     if unsafe { ShellExecuteW(bar, w!("open"), msi.as_ptr(), null(), null(), SW_SHOWNORMAL) }
@@ -187,7 +218,9 @@ pub fn temperature_action(bar: HWND) {
                 "无法打开温度服务安装包，请检查 Windows Installer 和文件位置。",
             ),
         );
+        return false;
     }
+    true
 }
 #[cfg(test)]
 mod tests {

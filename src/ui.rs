@@ -66,6 +66,7 @@ impl State {
                 Default::default()
             },
             temperature_chart: self.temperature_chart,
+            #[cfg(not(feature = "store"))]
             thermal: crate::thermal::status(),
             scroll: self.scroll,
             details: &self.details,
@@ -445,6 +446,16 @@ impl Windows {
         invalidate(self.bar);
         invalidate(self.card);
     }
+    #[cfg(not(feature = "store"))]
+    fn monitoring(self) {
+        let mut prefs = state(|s| s.settings.clone());
+        let current = prefs.enhanced_monitoring.unwrap_or(false);
+        let Some(active) = integration::choose_monitoring(self.bar, current) else {
+            return;
+        };
+        prefs.enhanced_monitoring = Some(enable_sensors(self.bar, active));
+        self.apply(prefs);
+    }
     fn menu(self, x: i32, y: i32) {
         self.close_card();
         let (mut prefs, index) = state(|s| (s.settings.clone(), s.bar_hit(x, y)));
@@ -493,6 +504,7 @@ impl Windows {
                 let keep_temp = prefs.order.contains(&Metric::Temperature);
                 prefs = Settings {
                     auto_temperature: prefs.auto_temperature,
+                    enhanced_monitoring: prefs.enhanced_monitoring,
                     language: prefs.language,
                     ..Settings::default()
                 };
@@ -506,8 +518,9 @@ impl Windows {
                 }
                 return;
             }
+            #[cfg(not(feature = "store"))]
             51 => {
-                integration::temperature_action(self.bar);
+                self.monitoring();
                 return;
             }
             52 => {
@@ -702,6 +715,7 @@ impl Windows {
                     invalidate(self.card);
                 } else if state(|s| {
                     s.selected == Some(Metric::Cpu)
+                        && !cfg!(feature = "store")
                         && s.settings.style == Style::Classic
                         && s.inspection.x.is_none()
                         && y >= paint::HEADER
@@ -710,7 +724,8 @@ impl Windows {
                     if state(|s| s.history.latest().temp.is_some()) {
                         state(|s| s.temperature_chart = !s.temperature_chart);
                     } else {
-                        integration::temperature_action(self.bar);
+                        #[cfg(not(feature = "store"))]
+                        self.monitoring();
                     }
                     invalidate(self.card);
                 }
@@ -904,6 +919,9 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
         );
         let items = submenu(tr("Metrics", "显示项目"));
         for (i, m) in ALL.iter().enumerate() {
+            if cfg!(feature = "store") && *m == Metric::Temperature {
+                continue;
+            }
             let shown = p.order.contains(m);
             let label = if *m == Metric::Temperature {
                 tr("CPU temperature (separate column)", "CPU 温度（独立一栏）")
@@ -924,25 +942,27 @@ fn popup_menu(bar: HWND, p: &Settings, index: Option<usize>) -> usize {
             );
         }
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        let thermal = submenu(tr("CPU temperature", "CPU 温度"));
-        let live = state(|s| s.history.latest().temp.is_some());
-        let label = if live {
-            tr("CPU sensor connected", "CPU 封装温度已连接")
-        } else if !cfg!(feature = "store")
-            && crate::thermal::status() == crate::thermal::Status::Missing
+        #[cfg(not(feature = "store"))]
         {
-            tr("Install sensor service…", "安装温度服务…")
-        } else {
-            tr("Reconnect sensor service", "重新连接温度服务")
-        };
-        add(thermal, 51, label, false, !live);
-        add(
-            thermal,
-            53,
-            tr("Add a column when available", "有读数时自动增加独立一栏"),
-            p.auto_temperature,
-            true,
-        );
+            let thermal = submenu(tr("Enhanced monitoring", "增强监控"));
+            add(
+                thermal,
+                51,
+                tr(
+                    "CPU temperature and per-process speeds…",
+                    "CPU 温度和进程网速…",
+                ),
+                crate::thermal::enabled(),
+                true,
+            );
+            add(
+                thermal,
+                53,
+                tr("Add a column when available", "有读数时自动增加独立一栏"),
+                p.auto_temperature,
+                true,
+            );
+        }
         if !cfg!(feature = "store") {
             add(
                 menu,
@@ -1031,6 +1051,13 @@ fn detail_title() -> &'static str {
     }
 }
 
+#[cfg(not(feature = "store"))]
+fn enable_sensors(bar: HWND, requested: bool) -> bool {
+    let active = requested && (!crate::thermal::missing() || integration::install_sensors(bar));
+    crate::thermal::configure(active);
+    active
+}
+
 pub fn run() {
     // SAFETY: all window handles and the message queue are owned by this thread.
     unsafe {
@@ -1042,6 +1069,9 @@ pub fn run() {
         let dpi = GetDpiForSystem() as i32;
         let path = data_dir().join("settings.json");
         let mut settings = Settings::load(&path);
+        if cfg!(feature = "store") {
+            settings.remove_sensor_options();
+        }
         if !path.exists() {
             settings.choose_style(Style::Classic, crate::sensors::has_battery());
         }
@@ -1102,8 +1132,17 @@ pub fn run() {
         if bar.is_null() || card.is_null() {
             return;
         }
-        crate::thermal::start();
         let windows = Windows { bar, card };
+        #[cfg(not(feature = "store"))]
+        if let Some(enabled) = state(|s| s.settings.enhanced_monitoring) {
+            crate::thermal::configure(enabled);
+        } else {
+            let requested = integration::choose_monitoring(bar, false).unwrap_or(false);
+            let active = enable_sensors(bar, requested);
+            let mut prefs = state(|s| s.settings.clone());
+            prefs.enhanced_monitoring = Some(active);
+            windows.apply(prefs);
+        }
         windows.sync();
         let (tx, rx) = mpsc::sync_channel(2);
         let (stop, quit) = mpsc::channel();

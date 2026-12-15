@@ -2,12 +2,12 @@
 
 **English** · [简体中文](温度助手和登录启动.md) · [Readme](../README.md)
 
-These instructions cover the portable version. The Store package includes its own on-demand service. It does not use the portable MSI or startup menu.
+These instructions apply to the portable edition. The Store build of 0.15.3.0 has no sensor service or service controls.
 
 ## Install or upgrade
 
 1. Extract the entire ZIP. Open **Pulse-Rust.exe** as a standard user.
-2. In CPU details, click **Install sensors**. Alternatively, open **Pulse.Thermal.msi** in the extracted folder or run `.\Temperature.ps1` in PowerShell. Confirm the Windows administrator prompt to install the service under `Program Files\Pulse Rust\Thermal`. No separate .NET runtime is required.
+2. On first launch, select the unchecked box for CPU temperature and per-process speeds. Use **Enhanced monitoring** on the right-click menu to change your choice later. If the service is missing, the app opens **Pulse.Thermal.msi**. Confirm the Windows administrator prompt to install it. Turning enhanced monitoring off disconnects the client without uninstalling the service.
 3. Open CPU details to check the package temperature. Click it to switch between load and temperature history. **Metrics → CPU temperature (separate column)** only affects the taskbar.
 4. To update, exit Pulse first and run the new MSI. Older services can report temperature. Process rates require version 0.14.0 or later. On a device already reporting package temperature, `.\Temperature.ps1 -VerifySensor` tests a reading during installation and rolls back on failure.
 

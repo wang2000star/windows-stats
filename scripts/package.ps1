@@ -27,19 +27,7 @@ try {
     Copy-Item -LiteralPath 'docs\QuickStart.txt' -Destination $stage
     Copy-Item -LiteralPath LICENSE -Destination "$stage\LICENSE.txt"
 
-    # Only use dependency metadata and licenses, never the developer's own paths or settings.
-    $notices = [Collections.Generic.List[string]]::new()
-    $notices.Add("Pulse Rust $version — https://github.com/wang2000star/windows-stats")
-    $notices.Add("Third-party components retain their respective licenses.")
-    $notices.Add("Rust standard library — https://github.com/rust-lang/rust — MIT OR Apache-2.0")
-    foreach ($pkg in $meta.packages | Where-Object source) {
-        $notices.Add("$($pkg.name) $($pkg.version) — $($pkg.license)")
-        $folder = Split-Path -Parent $pkg.manifest_path
-        $notices.Add((Get-Content -Raw -LiteralPath "$folder\LICENSE-MIT"))
-        if ($pkg.name -eq 'unicode-ident') {
-            $notices.Add((Get-Content -Raw -LiteralPath "$folder\LICENSE-UNICODE"))
-        }
-    }
+    $notices = & .\scripts\rust-notices.ps1 -Meta $meta -Version $version
     $packages = (Get-Content -Raw 'sensor-bridge\packages.lock.json' | ConvertFrom-Json -AsHashtable).dependencies['net8.0-windows7.0']
     $cache = (Get-Content -Raw 'sensor-bridge\obj\project.assets.json' | ConvertFrom-Json -AsHashtable).project.restore.packagesPath
     $notices.Add("MPL-2.0 components are unmodified. Corresponding source trees are linked below. License at https://mozilla.org/MPL/2.0/")

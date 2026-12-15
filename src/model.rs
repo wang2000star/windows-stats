@@ -110,6 +110,8 @@ pub struct Settings {
     pub mono: bool,
     pub position: Option<[i32; 2]>,
     pub glide: bool,
+    // None means the user has not chosen yet, including pre-consent settings.
+    pub enhanced_monitoring: Option<bool>,
     // A saved 0.5 layout without this field keeps the user's explicit item list.
     #[serde(default)]
     pub auto_temperature: bool,
@@ -130,11 +132,23 @@ impl Default for Settings {
             mono: false,
             position: None,
             glide: true,
+            enhanced_monitoring: None,
             auto_temperature: true,
         }
     }
 }
 impl Settings {
+    pub fn remove_sensor_options(&mut self) {
+        self.enhanced_monitoring = None;
+        for order in
+            std::iter::once(&mut self.order).chain(self.alternate.iter_mut().map(|a| &mut a.order))
+        {
+            order.retain(|&m| m != Temperature);
+            if order.is_empty() {
+                order.push(Cpu);
+            }
+        }
+    }
     pub fn load(path: &Path) -> Self {
         let mut s: Self = fs::read(path)
             .ok()
@@ -221,7 +235,13 @@ impl Settings {
     }
 }
 pub fn data_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("PulseRust")
+    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join(
+        if cfg!(feature = "store") {
+            "PulseMetrics"
+        } else {
+            "PulseRust"
+        },
+    )
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -586,6 +606,25 @@ mod tests {
         assert!(s.glide && s.mono && s.frame && s.dividers && s.row_dividers && s.wallpaper_tint);
         assert!(!s.auto_temperature);
         assert_eq!(s.position, None);
+    }
+    #[test]
+    fn monitoring_requires_consent_independent_of_column_visibility() {
+        let mut settings: Settings = serde_json::from_str(r#"{"auto_temperature":true}"#).unwrap();
+        assert_eq!(settings.enhanced_monitoring, None);
+        for enabled in [false, true] {
+            settings.enhanced_monitoring = Some(enabled);
+            settings.choose_style(Style::Classic, false);
+            settings.toggle(Temperature);
+            settings = serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+            assert_eq!(settings.enhanced_monitoring, Some(enabled));
+        }
+        settings.order = vec![Temperature];
+        settings.alternate.as_mut().unwrap().order = vec![Temperature, Network];
+        settings.remove_sensor_options();
+        assert_eq!(settings.order, [Cpu]);
+        assert_eq!(settings.enhanced_monitoring, None);
+        settings.choose_style(Style::Stack, false);
+        assert_eq!(settings.order, [Network]);
     }
     #[test]
     fn strip_fits_and_centers() {

@@ -12,8 +12,11 @@ English
 2. Right-click the bar > Language / 语言 > English or 简体中文. English is the default.
 3. Click a metric for details. Scroll to see more and press Esc to close. Right-click for styles,
    position, metrics, launch at sign-in or exit. Choose Metrics > Graphics to add the GPU.
-4. For CPU temperature, choose Install sensors in the CPU panel or open Pulse.Thermal.msi.
-   Windows asks for administrator approval. The LocalSystem service stops when Pulse exits.
+4. Leave the box unchecked at first launch for basic monitoring. To enable CPU temperature
+   and per-process speeds, check it now or later via right-click > Enhanced monitoring.
+   If the service is missing, Pulse opens Pulse.Thermal.msi. Turning this feature off stops
+   collection and leaves the service installed.
+   Installation requires administrator approval. The LocalSystem service stops when Pulse exits.
    Some devices need driver support. Pulse does not install hardware drivers.
 5. Classic network details show TCP and UDP rates for processes in your session with service
    0.14.0 or newer. If unavailable, Pulse shows TCP connection counts. Test router only
@@ -29,7 +32,8 @@ SHA-256 with the accompanying .sha256 file using Get-FileHash in PowerShell.
 简体中文
 右键监控条，选择 Language / 语言 → 简体中文。默认使用英文，选择会自动保存。
 1. 将 ZIP 完整解压到固定目录。双击 Pulse-Rust.exe，主程序以普通权限运行。
-2. 首次使用 CPU 温度时，点击 CPU 面板的「安装温度服务」，或双击同目录 Pulse.Thermal.msi，确认 Windows 管理员提示。旧版服务仍可测温。升级服务时请先退出主程序，再运行新版 MSI。
+2. 首次启动默认不勾选增强监控。勾选后启用 CPU 温度和进程网速，缺少服务时会打开 Pulse.Thermal.msi，安装需管理员确认。
+   右键「增强监控」可随时更改。关闭后停止采集，保留已安装的服务。升级服务前请先退出主程序。
 3. 左键点击任务栏指标展开详情，滚轮上下浏览，Esc 收起。右键可更改样式、位置、显示项目、登录启动或退出。
    在「显示项目」中勾选「图形处理器」，点击 GPU 可查看最忙引擎、显存与进程排名。
    网络详情展开时，新服务按秒统计当前会话进程的 TCP 和 UDP 下载、上传，排除回环。未连接新版服务时显示 TCP 连接数。

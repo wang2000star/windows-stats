@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 internal sealed unsafe class NetworkTrace(Traffic sink) : IDisposable
 {
     static readonly Guid Provider = new("7dd42a49-5329-4832-8dfd-43d979153a88");
-    static string Name => ThermalService.Store ? "PulseRust.Store.Network.v1" : "PulseRust.Network.v1";
+    const string Name = "PulseRust.Network.v1";
     const uint Realtime = 0x100;
     const uint NoPerCpuBuffers = 0x10000000;
     const uint RecordMode = 0x10000000;

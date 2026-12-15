@@ -149,7 +149,7 @@ def render(zh, digest, size, slug=''):
           <ol>
             <li><h3>{t('Extract the ZIP', '完整解压')}</h3><p>{t('Compare the SHA-256 with the GitHub release, then extract all files to a permanent folder. The portable app and installer are unsigned.', '对照 GitHub 发布页的 SHA-256 核对文件，再解压到固定目录。便携版程序和安装包均未签名。')}</p></li>
             <li><h3>{t('Open Pulse-Rust.exe', '运行 Pulse-Rust.exe')}</h3><p>{t('Start the portable app as a standard user. Right-click the bar to change language, layout and metrics. Hold Ctrl and drag to move it.', '双击即可用普通权限运行。右键监控条，选择「Language / 语言 → 简体中文」。按住 Ctrl 拖动可自由定位。')}</p></li>
-            <li><h3>{t('Enable sensors', '启用温度和进程网速')}</h3><p>{t('For CPU temperature and per-process speeds, run Pulse.Thermal.msi with administrator approval. Temperature support varies by hardware and driver.', '运行 Pulse.Thermal.msi 并确认管理员提示，即可启用 CPU 温度与进程网速。温度读数取决于硬件和驱动。')}</p></li>
+            <li><h3>{t('Optional monitoring', '可选增强监控')}</h3><p>{t('Leave the box unchecked for basic monitoring. For CPU temperature and per-process speeds, check it on first launch or right-click the bar and choose Enhanced monitoring. Installing the service requires administrator approval.', '默认不勾选即可使用基础监控。首次启动时勾选，或右键选择「增强监控」，可启用 CPU 温度和进程网速。安装服务需要管理员确认。')}</p></li>
           </ol>
           <details><summary>{t('How do I verify the download?', '如何校验下载的文件？')}</summary>
             <p>{t('Run this in PowerShell in your download folder and compare the result with the hash below.', '在下载目录打开 PowerShell，执行命令后与下方校验值对比。')}</p>

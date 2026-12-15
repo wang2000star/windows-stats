@@ -28,6 +28,12 @@ def check_local(directory, digest, checksum):
         manifest = ElementTree.fromstring(package.read('AppxManifest.xml'))
         if license_text != package.read('LICENSE.txt').decode('utf-8').splitlines():
             raise ValueError('MSIX license differs from portable license')
+        capabilities = [c.get('Name') for c in manifest.findall('./{*}Capabilities/*')]
+        binaries = [name for name in package.namelist()
+                    if name.lower().endswith(('.exe', '.msi', '.dll', '.sys', '.ps1'))]
+        if (capabilities != ['runFullTrust'] or binaries != ['PulseMetrics.exe']
+                or any(e.get('Category') == 'windows.service' for e in manifest.iter())):
+            raise ValueError('Store package must contain only the standalone desktop client')
         identity = manifest.find('{*}Identity')
         languages = [r.get('Language') for r in manifest.findall('./{*}Resources/{*}Resource')]
         if (identity is None or identity.get('Name') != 'wangfangzhen.PulseMetrics'

@@ -10,6 +10,7 @@ mod material;
 mod model;
 mod paint;
 mod sensors;
+#[cfg(not(feature = "store"))]
 mod thermal;
 mod ui;
 
