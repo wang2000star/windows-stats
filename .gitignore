@@ -8,3 +8,5 @@
 *.pdb
 /sensor-bridge/bin/
 /sensor-bridge/obj/
+/tests/SensorHistory/bin/
+/tests/SensorHistory/obj/

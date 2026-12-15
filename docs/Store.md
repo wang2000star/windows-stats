@@ -2,7 +2,7 @@
 
 [English](Store.build.en.md) · **简体中文**
 
-面向 Windows 11 x64。0.15.3.0 仅打包 Rust 桌面程序，不构建、安装或连接采集服务。主程序以普通用户身份运行。保留 LICENSE.txt 和 Rust 第三方声明，按[版本核对步骤](../download-site/README.md)同步。
+面向 Windows 11 x64。从 0.15.3.0 起仅打包 Rust 桌面程序，不构建、安装或连接采集服务。主程序以普通用户身份运行。保留 LICENSE.txt 和 Rust 第三方声明，按[版本核对步骤](../download-site/README.md)同步。
 
 ## 构建
 

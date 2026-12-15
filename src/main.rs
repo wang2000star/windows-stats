@@ -32,6 +32,14 @@ fn main() {
         }
         return;
     }
+    // This UI only displays readings and menus. Avoid loading an input method
+    // on focus. Do this before GDI+ or the bar can create a top-level window.
+    // Revisit if an editable control is added to this thread.
+    unsafe {
+        windows_sys::Win32::UI::Input::Ime::ImmDisableIME(
+            windows_sys::Win32::System::Threading::GetCurrentThreadId(),
+        );
+    }
     let Some(_graphics) = chart::GraphicsSession::start() else {
         return;
     };

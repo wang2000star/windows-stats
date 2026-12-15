@@ -2,7 +2,7 @@
 
 **English** · [简体中文](温度助手和登录启动.md) · [Readme](../README.md)
 
-These instructions apply to the portable edition. The Store build of 0.15.3.0 has no sensor service or service controls.
+These instructions apply to the portable edition. The Store build from 0.15.3.0 onward has no sensor service or service controls.
 
 ## Install or upgrade
 

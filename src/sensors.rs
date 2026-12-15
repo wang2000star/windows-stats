@@ -544,6 +544,54 @@ pub(crate) fn decode_temp(raw: u64, now: u64) -> Option<f64> {
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "local Windows handle and memory profile; run alone"]
+    fn profile_resources() {
+        use windows_sys::Win32::System::{
+            ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX},
+            Threading::{GetCurrentProcess, GetProcessHandleCount},
+        };
+        fn report(stage: &str) {
+            let mut count = 0;
+            let mut mem = PROCESS_MEMORY_COUNTERS_EX::default();
+            let size = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+            unsafe {
+                let process = GetCurrentProcess();
+                assert_ne!(GetProcessHandleCount(process, &mut count), 0);
+                assert_ne!(
+                    GetProcessMemoryInfo(process, (&raw mut mem).cast(), size),
+                    0
+                );
+            }
+            println!(
+                "{stage}: {count} handles, {} KiB private",
+                mem.PrivateUsage / 1024
+            );
+        }
+        report("start");
+        for (label, flags) in [
+            ("disk", DISK),
+            ("gpu", GPU),
+            ("both", DISK | GPU),
+            ("gpu panel", DISK | GPU | GPU_DETAILS),
+        ] {
+            let mut counters = Counters::default();
+            counters.configure(flags);
+            for _ in 0..3 {
+                counters.collect(&mut Sample::default(), &mut Details::default());
+            }
+            report(label);
+            drop(counters);
+            report("closed");
+        }
+        let mut sampler = Sensors::default();
+        for _ in 0..10 {
+            sampler.sample(&mut Details::default());
+        }
+        report("bar");
+        drop(sampler);
+        report("end");
+    }
+    #[test]
     #[ignore = "local sampler timings"]
     fn profile_calls() {
         let mut reader = Sensors::default();

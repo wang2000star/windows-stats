@@ -19,6 +19,8 @@
 
 ## 快速开始
 
+**升级到 0.15.4** · 如果已经安装了增强监控服务，请先退出 Pulse，再运行新版 `Pulse.Thermal.msi`，以停止保留多余的 CPU 传感器历史。单独替换主程序不会升级已安装的服务。
+
 要求 Windows 11 x64。从 [GitHub Releases](https://github.com/wang2000star/windows-stats/releases/latest) 下载以 `win-x64.zip` 结尾的文件，核对同名 `.sha256` 校验文件后完整解压，运行 `Pulse-Rust.exe`。从 0.15.3 开始，首次启动时默认不勾选增强监控。勾选后启用 CPU 温度和进程网速，缺少服务时会打开随包 MSI，安装需要管理员确认。右键「增强监控」可更改选择。双语界面需要 0.15.0 或更高版本，也可以从源码构建。主程序和安装包未签名。旧版服务可以继续测温。使用进程网速前请右键退出主程序，再安装 0.14.0 或更高版本的服务。
 
 自行编译请在 Windows 上安装 Rust stable（`x86_64-pc-windows-msvc`）、MSVC 链接器及 Windows SDK，并在项目根目录用 PowerShell 7 构建。

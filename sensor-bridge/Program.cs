@@ -78,16 +78,13 @@ sealed class ThermalService : ServiceBase
             computer.Open();
             var cpu = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
             if (cpu == null && output == null) return 2;
-            ISensor? package = null;
+            using var readings = cpu == null ? null : new CpuReadings(cpu);
             var bytes = new byte[sizeof(long)];
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             int misses = 0;
             while (!cancel.IsCancellationRequested)
             {
-                cpu?.Update();
-                package ??= cpu?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
-                    s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase));
-                var temp = package?.Value;
+                var temp = readings?.Read();
                 long word = 0;
                 if (temp is > 0 and < 130)
                 {
@@ -95,7 +92,7 @@ sealed class ThermalService : ServiceBase
                     word = (Environment.TickCount64 << 16) | (ushort)Math.Round(temp.Value * 10);
                     misses = 0;
                 }
-                else { package = null; misses++; }
+                else { misses++; }
                 if (output != null)
                 {
                     BitConverter.TryWriteBytes(bytes, word);

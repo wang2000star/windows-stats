@@ -2,7 +2,7 @@
 
 **English** · [简体中文](PRIVACY.md)
 
-Updated December 15, 2026. Applies to Pulse Metrics 0.15.3.0 (Microsoft Store) and Pulse Rust 0.15.3 (portable).
+Updated December 15, 2026. Applies to Pulse Metrics 0.15.3.0 and 0.15.4.0 (Microsoft Store) and Pulse Rust 0.15.3 and 0.15.4 (portable).
 
 Pulse Metrics displays system information on your computer. You do not need an account. The app does not send device readings, process information, network addresses or wallpaper to the developer, advertisers or analytics providers. It includes no advertising, analytics or crash reporting.
 

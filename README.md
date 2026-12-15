@@ -24,7 +24,9 @@ Rendered by Pulse with sample data. See the [Network](docs/images/en-US/02-Netwo
 3. Extract the entire ZIP to a permanent folder. Open **Pulse-Rust.exe** as a standard user. The portable build is called Pulse Rust. Pulse Metrics is the Microsoft Store edition.
 4. Starting with 0.15.3, first launch offers an unchecked box for CPU temperature and per-process network speeds. Leave it unchecked for basic monitoring. If selected, Pulse opens the bundled `Pulse.Thermal.msi` only when the service is missing. Installation needs administrator approval. Right-click **Enhanced monitoring** to change this choice. See [service setup and removal](docs/Sensors.md).
 
-**Microsoft Store edition** · Pulse Metrics 0.15.3.0 runs without a service. It shows total network speeds and per-process TCP connection counts. CPU package temperature and per-process transfer rates are exclusive to enhanced monitoring in the portable edition.
+**Upgrading enhanced monitoring to 0.15.4** · Exit Pulse and run the bundled `Pulse.Thermal.msi` to stop the service from retaining unused CPU sensor history. Replacing the EXE alone does not update an installed service.
+
+**Microsoft Store edition** · Pulse Metrics 0.15.3.0 and later run without a service. It shows total network speeds and per-process TCP connection counts. CPU package temperature and per-process transfer rates are exclusive to enhanced monitoring in the portable edition.
 
 Exit Pulse before replacing files. Per-process network rates require both client and service version 0.14.0 or later. Older services can still provide temperature readings.
 
