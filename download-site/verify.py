@@ -8,7 +8,8 @@ import subprocess
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from build import ASSET, BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, ROOT, STORE, VERSION, license_html
+from build import (ASSET, BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, ROOT, STORE,
+                   STYLES, STYLESHEET, VERSION, license_html)
 from release_check import fetch, latest_release
 
 
@@ -44,8 +45,12 @@ def check_local(directory, digest, checksum):
 
 
 def check_site(digest, checksum):
+    if fetch(BASE + STYLESHEET) != STYLES:
+        raise ValueError('Live stylesheet differs from the build')
     for page, prefix, language in [('', '', 'en-US'), ('zh-CN/', '../', 'zh-CN')]:
         html = fetch(BASE + page).decode('utf-8')
+        if f'rel="stylesheet" href="{prefix}{STYLESHEET}"' not in html:
+            raise ValueError(f'Stale stylesheet link on {BASE + page}')
         links = [prefix + DOWNLOAD, prefix + DOWNLOAD + '.sha256', RELEASE, LICENSE_PAGE,
                  f'{STORE}?hl={language}']
         if digest not in html or any(f'href="{link}"' not in html for link in links):

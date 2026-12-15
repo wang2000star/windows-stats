@@ -9,6 +9,8 @@ import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+STYLES = (HERE / 'site.css').read_text(encoding='utf-8').encode('utf-8')
+STYLESHEET = 'assets/site.css?v=' + sha256(STYLES).hexdigest()[:16]
 BASE = 'https://wfz521.com/pulse/'
 REPO = 'https://github.com/wang2000star/windows-stats'
 STORE = 'https://apps.microsoft.com/detail/9ndk70j22nx7'
@@ -65,6 +67,9 @@ def policy(zh):
 
 def icon(name):
     paths = {
+        'box': 'M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+        'pulse': 'M2 12h5l3-8 4 16 3-8h5',
+        'layers': 'M2 7 12 2l10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
         'store': 'M4 7h16l1 14H3L4 7ZM8 9V6a4 4 0 0 1 8 0v3',
         'download': 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
         'arrow': 'M5 19 19 5M6 5h13v13',
@@ -83,6 +88,7 @@ def render(zh, digest, size, slug=''):
     def t(en, cn):
         return cn if zh else en
 
+    store_url = STORE + '?hl=' + t('en-US', 'zh-CN')
     lang = t('en', 'zh-CN')
     prefix = t('', '../')
     sub = t('', 'zh-CN/')
@@ -130,7 +136,7 @@ def render(zh, digest, size, slug=''):
             <h1>{t('Your PC,', '电脑状态，')}<br><span>{t('at a glance.', '一目了然。')}</span></h1>
             <p class="lead">{t('See CPU load, memory, GPU and network speeds in your taskbar. Click a reading to find out which app is slowing you down.', '在任务栏查看 CPU、内存、显卡和网速。电脑变慢时，点开一项指标，看看是哪个程序占用了资源。')}</p>
             <div class="actions">
-              <a class="primary" href="{STORE}?hl={t('en-US', 'zh-CN')}">{icon('store')}Microsoft Store</a>
+              <a class="primary" href="{store_url}">{icon('store')}Microsoft Store</a>
               <a class="secondary" href="{prefix}{DOWNLOAD}" download>{icon('download')}{t('Portable ZIP', '下载便携版 ZIP')}</a>
             </div>
             <p class="edition">{t('The Store edition runs without a system service. Only the portable ZIP offers optional CPU temperature and per-process network speeds.', '商店版提供基础监控，无需系统服务。仅便携版可选开启 CPU 温度和进程网速。')} <a href="#editions">{t('Compare editions', '查看版本区别')}</a></p>
@@ -147,29 +153,49 @@ def render(zh, digest, size, slug=''):
           </figure>
         </section>
         <section class="wrap performance" aria-labelledby="performance">
-          <h2 id="performance">{t('Built in Rust for the Windows taskbar', 'Rust 原生开发，轻量常驻任务栏')}</h2>
-          <p>{t('Pulse draws its interface with native Windows APIs and refreshes key readings every second. When the panels are closed, Pulse checks memory details and process counts every 10 seconds to reduce background work.', 'Pulse 用 Rust 调用 Windows 原生接口绘制界面，每秒刷新主要指标。收起面板时，内存明细和进程数等数据改为每 10 秒采集一次，减少后台开销。')}</p>
+          <svg class="wave" aria-hidden="true" viewBox="0 0 320 140">
+            <path d="M3 77H85L103 48 129 113 159 14 184 90 202 59 215 77H320"/>
+          </svg>
+          <h2 id="performance">{t('Light on resources', '轻量常驻任务栏')}</h2>
+          <p>{t('Built in Rust with native Windows APIs, Pulse updates key readings every second. With panels closed, it checks memory details and process counts every 10 seconds to save CPU time.', 'Pulse 使用 Rust 和 Windows 原生接口，每秒刷新主要指标。收起面板后，内存明细和进程数每 10 秒采集一次，减少后台开销。')}</p>
           <dl>
-            <div><dt>{t('Average CPU usage', '平均 CPU 占用')}</dt><dd>&lt;0.01%</dd></div>
-            <div><dt>{t('Private working set', '平均专用工作集')}</dt><dd>31.6 <span>MiB</span></dd></div>
-            <div><dt>{t('Total working set', '平均总工作集')}</dt><dd>72.0 <span>MiB</span></dd></div>
+            <div><dt>{icon('cpu')}{t('Average CPU usage', '平均 CPU 占用')}</dt><dd>&lt;0.01<span>%</span></dd></div>
+            <div><dt>{icon('ram')}{t('Private working set', '平均专用工作集')}</dt><dd>31.6 <span>MiB</span></dd></div>
+            <div><dt>{icon('layers')}{t('Total working set', '平均总工作集')}</dt><dd>72.0 <span>MiB</span></dd></div>
           </dl>
-          <p class="fine">{t('Measured over 60 seconds on one Windows 11 x64 PC running Store edition 0.15.3.0. CPU usage is relative to all 16 logical processors. Memory averages use 60 readings. The total includes shared pages. The optional service was off. Results vary by device and workload.', '商店版 0.15.3.0 主进程在一台 Windows 11 x64 电脑上的 60 秒实测。CPU 按整机 16 个逻辑处理器计算，内存取 60 次采样均值，总工作集含共享页。实际占用随设备和负载变化，不含便携版可选服务。')}</p>
+          <details>
+            <summary>{icon('pulse')}<span>{t('Store edition 0.15.3.0 · Windows 11 x64 · 60-second sample', '商店版 0.15.3.0 · Windows 11 x64 · 60 秒实测')}</span><span>{t('Test method', '测试说明')}</span></summary>
+            <p>{t('We measured the main process on one PC with the optional service off. CPU usage is relative to all 16 logical processors. Memory figures average 60 readings. The total includes shared pages. Results vary by device and workload.', '在一台电脑上测量主进程，未运行便携版采集服务。CPU 按整机 16 个逻辑处理器计算，内存取 60 次采样均值，总工作集含共享页。实际占用随设备和负载变化。')}</p>
+          </details>
+        </section>
+        <section id="editions" class="wrap" aria-labelledby="compare">
+          <h2 id="compare">{t('Choose your edition', '选择适合你的版本')}</h2>
+          <p>{t('Both editions show CPU usage, memory, GPU activity and overall network speeds.', '两版都支持 CPU 占用、内存、显卡负载和整机网速监控。')}</p>
+          <div class="options">
+            <article>
+              <h3>{icon('store')}Microsoft Store</h3>
+              <p>{t('Install from the Store for everyday monitoring.', '从商店安装，适合日常查看电脑状态。')}</p>
+              <dl>
+                <div><dt>{t('System service', '采集服务')}</dt><dd>{t('No service installed', '无需安装')}</dd></div>
+                <div><dt>{t('CPU temperature', 'CPU 温度')}</dt><dd>{t('Unavailable', '不支持')}</dd></div>
+                <div><dt>{t('Per process', '进程网络')}</dt><dd>{t('TCP connection counts', '显示 TCP 连接数')}</dd></div>
+              </dl>
+              <a href="{store_url}">{t('Open Microsoft Store', '前往 Microsoft Store')}{icon('arrow')}</a>
+            </article>
+            <article>
+              <h3>{icon('box')}{t('Portable ZIP', '便携版 ZIP')}</h3>
+              <p>{t('Extract and run. Enable enhanced monitoring for more detail.', '解压即用，可按需开启增强监控。')}</p>
+              <dl>
+                <div><dt>{t('System service', '采集服务')}</dt><dd>{t('Off by default. Admin approval to install.', '默认关闭，安装需管理员确认')}</dd></div>
+                <div><dt>{t('CPU temperature', 'CPU 温度')}</dt><dd>{t('Enhanced mode on supported hardware', '增强监控可用，需硬件支持')}</dd></div>
+                <div><dt>{t('Per process', '进程网络')}</dt><dd>{t('TCP counts, plus live speeds in enhanced mode', '默认显示 TCP 连接数，增强监控可看实时网速')}</dd></div>
+              </dl>
+              <a href="{prefix}{DOWNLOAD}" download>{t('Download ZIP', '下载便携版')}{icon('download')}</a>
+            </article>
+          </div>
+          <p class="fine">{t('The website and GitHub offer the same portable ZIP.', '官网和 GitHub 提供相同的便携版 ZIP。')} <a href="{RELEASE}">{t('GitHub mirror', 'GitHub 镜像下载')}</a></p>
         </section>
         <section id="install" class="wrap guide">
-          <section id="editions" aria-labelledby="compare">
-            <h2 id="compare">{t('Which edition should I choose?', '如何选择版本？')}</h2>
-            <p>{t('Both editions show CPU usage, memory, GPU activity and overall network speeds. The website and GitHub offer the same portable ZIP.', '两版都能查看 CPU 占用、内存、显卡负载和整机网速。官网和 GitHub 提供同一个便携版 ZIP。')}</p>
-            <table aria-labelledby="compare">
-              <thead><tr><th scope="col">{t('Feature', '功能')}</th><th scope="col">Microsoft Store</th><th scope="col">{t('Portable ZIP', '便携版 ZIP')}</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">{t('Setup', '安装方式')}</th><td>{t('Install from the Store', '从商店安装')}</td><td>{t('Extract and run', '解压后运行')}</td></tr>
-                <tr><th scope="row">{t('System service', '采集服务')}</th><td>{t('None', '不含服务')}</td><td>{t('Off by default. Installation requires admin approval.', '默认关闭，安装服务需管理员确认')}</td></tr>
-                <tr><th scope="row">{t('CPU temperature', 'CPU 温度')}</th><td>{t('Unavailable', '不支持')}</td><td>{t('With enhanced monitoring on supported hardware', '开启增强监控后可用，需硬件支持')}</td></tr>
-                <tr><th scope="row">{t('Network by process', '各进程网络活动')}</th><td>{t('TCP connection counts', 'TCP 连接数')}</td><td>{t('TCP counts by default. Enable enhanced monitoring for live upload and download speeds.', '默认显示 TCP 连接数，开启增强监控后可查看实时上传和下载速度')}</td></tr>
-              </tbody>
-            </table>
-          </section>
           <div class="headline"><h2>{t('Portable setup', '便携版安装指南')}</h2>
           <a href="{REPO}/releases/tag/v{VERSION}">{t('Release notes', '版本说明')}{icon('arrow')}</a></div>
           <ol>
@@ -205,7 +231,7 @@ def render(zh, digest, size, slug=''):
   <meta property="og:description" content="{description}">
   <meta property="og:image" content="{BASE}assets/{t('en-US','zh-CN')}/01-CPU.png">
   <link rel="icon" href="{assets}pulse.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{assets}site.css">
+  <link rel="stylesheet" href="{prefix}{STYLESHEET}">
 </head>
 <body>
   <header><nav class="wrap">
@@ -234,7 +260,8 @@ def build(archive):
         raise SystemExit('Expected the published GitHub ZIP, not a local rebuild.')
     root = OUT / 'assets'
     root.mkdir(parents=True, exist_ok=True)
-    for name in ('site.css', 'pulse.svg', 'preview.js'):
+    (root / 'site.css').write_bytes(STYLES)
+    for name in ('pulse.svg', 'preview.js'):
         copyfile(HERE / name, root / name)
     for lang in ('en-US', 'zh-CN'):
         (root / lang).mkdir(exist_ok=True)

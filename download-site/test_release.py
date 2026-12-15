@@ -66,19 +66,32 @@ class SiteTests(TestCase):
                 self.assertIn(f'href="https://apps.microsoft.com/detail/9ndk70j22nx7?hl={language}"', html)
                 self.assertIn(f'href="{build.RELEASE}"', html)
                 self.assertIn('id="editions"', html)
+                prefix = '../' if zh else ''
+                css_hash = sha256(build.STYLES).hexdigest()[:16]
+                self.assertIn(f'href="{prefix}assets/site.css?v={css_hash}"', html)
 
     def test_both_locales_must_be_current(self):
         from verify import BASE, DOWNLOAD, LICENSE_PAGE, RELEASE, STORE, check_site, license_html
+        from build import STYLES, STYLESHEET
 
         digest = sha256(b'zip').hexdigest()
         pages = {BASE + DOWNLOAD: b'zip', BASE + DOWNLOAD + '.sha256': b'sum'}
+        pages[BASE + STYLESHEET] = STYLES
         for page, prefix, language in [('', '', 'en-US'), ('zh-CN/', '../', 'zh-CN')]:
             pages[BASE + page] = (digest + f' href="{prefix}{DOWNLOAD}" href="{RELEASE}" '
+                                  f'rel="stylesheet" href="{prefix}{STYLESHEET}" '
                                   f'href="{STORE}?hl={language}" '
                                   f'href="{prefix}{DOWNLOAD}.sha256" href="{LICENSE_PAGE}"').encode()
             pages[BASE + page + LICENSE_PAGE] = license_html(bool(page)).encode()
         with patch('verify.fetch', side_effect=pages.__getitem__):
             check_site(digest, b'sum')
+            with patch.dict(pages, {BASE + STYLESHEET: b'old CSS'}):
+                with self.assertRaisesRegex(ValueError, 'stylesheet'):
+                    check_site(digest, b'sum')
+            stale = pages[BASE].replace(STYLESHEET.encode(), b'assets/site.css')
+            with patch.dict(pages, {BASE: stale}):
+                with self.assertRaisesRegex(ValueError, 'stylesheet'):
+                    check_site(digest, b'sum')
             pages[BASE + LICENSE_PAGE] = b'missing'
             with self.assertRaises(ValueError):
                 check_site(digest, b'sum')
